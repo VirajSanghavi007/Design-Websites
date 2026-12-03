@@ -8,7 +8,7 @@ No build step: Render publishes the repo root as is (`render.yaml`).
 
 ## Film-strip frames (`film-history/frames/`)
 
-For the public-domain eras (1878 to 1928) the film strips show real consecutive frames from each film, not stills: one continuous shot per film, duplicate frames removed, 194x138 per frame with a 6 px gutter, tiled into one `.webp` sprite that the strip scrolls and loops. Later eras still load Wikipedia stills.
+For the public-domain eras (1878 to 1928) the film strips show real frames from each film, not stills: one continuous shot per film with a lot of movement, in order, keeping every 2nd to 6th exposure so each frame shows a visible step of the motion (neighbouring exposures look almost identical), 194x138 per frame with a 6 px gutter, tiled into one `.webp` sprite that the strip scrolls and loops. Later eras still load Wikipedia stills.
 
 All sources are from Wikimedia Commons and are public domain in the US (published before 1931).
 
