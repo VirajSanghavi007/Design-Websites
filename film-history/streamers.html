@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>My Film Reel</title>
+<style>
+body { margin: 0; font-family: sans-serif; background: #0e0e10; color: #eee; }
+#row { overflow-x: auto; padding: 20px 0; scrollbar-width: none; }
+#track { --hole: linear-gradient(90deg, transparent 10px, #e8e4d8 10px 24px, transparent 24px); display: flex; width: max-content; padding: 42px 0; background: var(--hole) 0 12px / 34px 16px repeat-x, var(--hole) 0 calc(100% - 12px) / 34px 16px repeat-x, #161412; }
+.card { flex: none; width: 200px; padding: 0 17px; text-align: center; cursor: pointer; border-right: 4px solid #000; }
+.card img { width: 200px; height: 290px; object-fit: cover; border-radius: 6px; filter: sepia(.8) contrast(1.1); transition: filter .3s, transform .3s; }
+.card:hover img { filter: none; transform: scale(1.04); }
+.card h3 { font: 13px monospace; color: #e8b84a; letter-spacing: 2px; margin: 10px 0 0; }
+dialog { border: 0; border-radius: 16px; padding: 24px; width: 460px; background: #18181b; color: #eee; }
+dialog[open] { animation: pop .35s ease-out; }
+dialog::backdrop { background: #000c; }
+dt { color: #f5c518; font-size: 12px; margin-top: 10px; }
+@keyframes pop { from { transform: scale(.6) rotate(-4deg); opacity: 0; } }
+</style></head><body><h1 style="padding: 0 40px">My Film Reel</h1>
+<div id="row"><div id="track"></div></div><dialog id="box" onclick="this.close()"></dialog><script>
+const esc = s => String(s).replace(/[<>&"]/g, c => `&#${c.charCodeAt(0)};`);
+const movies = [["How to Train Your Dragon", "How_to_Train_Your_Dragon_(2010_film)"], ["Godzilla Minus Zero", "Godzilla_Minus_Zero"],
+  ["Reservoir Dogs", "Reservoir_Dogs"], ["12 Angry Men", "12_Angry_Men_(1957_film)"], ["Resident Evil (2026)", "Resident_Evil_(2026_film)"]];
+const cards = [...movies, ...movies].map(() => track.appendChild(Object.assign(document.createElement("div"), { className: "card" })));
+movies.forEach(async ([name, page], i) => {
+  const m = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${page}`).then(r => r.json());
+  const [about, story, poster, id] = [m.description, m.extract, m.originalimage.source, m.wikibase_item].map(esc);
+  cards[i].innerHTML = cards[i + movies.length].innerHTML = `<img src="${poster}"><h3>${String(i + 1).padStart(2, "0")}A &#9656; ${name.toUpperCase()}</h3>`;
+  cards[i].onclick = cards[i + movies.length].onclick = () => {
+    box.innerHTML = `<img src="${poster}" style="width: 140px; border-radius: 8px; float: left; margin-right: 16px"><h2>${name}</h2>
+      <p>${about}</p><dl style="clear: both"><dt>WIKIDATA ID</dt><dd>${id}</dd><dt>STORY</dt><dd>${story}</dd></dl>
+      <a href="https://en.wikipedia.org/wiki/${page}" target="_blank" style="color: #f5c518">Read more on Wikipedia</a>`;
+    box.showModal();
+  };
+});
+const wrap = (p, half = track.scrollWidth / 2) => (p % half + half) % half || half;
+row.onwheel = e => { e.preventDefault(); row.scrollLeft = wrap(row.scrollLeft + (e.deltaX || e.deltaY)); };
+(function roll(pos = 0, last = 0, now = performance.now()) {
+  row.scrollLeft = pos = wrap(Math.abs(row.scrollLeft - pos) > 2 ? row.scrollLeft : pos + (row.matches(":hover") ? 0 : Math.min(now - last, 100) * 0.04));
+  requestAnimationFrame(t => roll(pos, now, t));
+})();
+</script></body></html>

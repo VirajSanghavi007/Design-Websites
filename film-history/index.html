@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>A Short History of Film</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@property --sweep { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+* { box-sizing: border-box; }
+body { margin: 0; height: 100vh; overflow: hidden; background: #0c0a07; color: #efe6d2; font-family: Georgia, "Times New Roman", serif; }
+
+/* ---------- film grain and flicker over everything ---------- */
+#grain { position: fixed; inset: -40px; z-index: 50; will-change: transform; pointer-events: none; opacity: var(--grain, .15); animation: grain .4s steps(4) infinite;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"); }
+@keyframes grain { 25% { transform: translate(-30px, 20px); } 50% { transform: translate(20px, -35px); } 75% { transform: translate(-10px, 30px); } }
+#flicker { position: fixed; inset: 0; z-index: 49; pointer-events: none; background: #fff; opacity: 0; animation: flicker 1.7s ease-in-out infinite; }
+@keyframes flicker { 0%, 100% { opacity: 0; } 20% { opacity: calc(var(--flick, .1) * .12); } 35% { opacity: calc(var(--flick, .1) * .04); }
+  55% { opacity: calc(var(--flick, .1) * .15); } 80% { opacity: calc(var(--flick, .1) * .06); } }
+#vignette { position: fixed; inset: 0; z-index: 48; pointer-events: none; background: radial-gradient(ellipse at center, transparent 50%, #000d 100%); }
+
+/* ---------- 1. countdown leader ---------- */
+#leader { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: #b8b1a2; transition: opacity .5s; }
+#leader.done { opacity: 0; pointer-events: none; }
+#leader .h, #leader .v { position: absolute; background: #1a1712; }
+#leader .h { left: 0; right: 0; top: 50%; height: 3px; }
+#leader .v { top: 0; bottom: 0; left: 50%; width: 3px; }
+#dial { position: relative; width: min(72vmin, 540px); aspect-ratio: 1; border-radius: 50%;
+  background: conic-gradient(#0006 var(--sweep), transparent 0); animation: sweep 1s linear 3; }
+@keyframes sweep { to { --sweep: 360deg; } }
+#dial::before, #dial::after { content: ""; position: absolute; border: 4px solid #1a1712; border-radius: 50%; }
+#dial::before { inset: 0; }
+#dial::after { inset: 10%; }
+#count { position: absolute; inset: 0; display: grid; place-items: center; font: bold min(42vmin, 320px)/1 "Times New Roman", serif; color: #1a1712; text-box: trim-both cap alphabetic; }
+
+/* ---------- 2. the film strips (laid out like the paint sketch) ---------- */
+#stage { position: fixed; inset: 0; overflow: hidden; transition: opacity .4s; }
+#stage.gone { opacity: 0; }
+/* each strip swings (and spins) to its spot in the next era's layout, and sways a little while it plays */
+.strip { --swing: cubic-bezier(.65, 0, .35, 1); position: absolute; left: 50%; top: 50%; height: 190px; translate: -50% calc(-50% + var(--drop, 0px)); overflow: hidden;
+  box-shadow: 0 12px 40px #000c; transition: left 1.4s var(--swing), top 1.4s var(--swing), rotate 1.4s var(--swing), opacity .7s;
+  animation: sway var(--sway, 9s) ease-in-out infinite alternate; }
+.strip.off { opacity: 0; }
+@keyframes sway { from { transform: rotate(-1.3deg) translateY(-12px); } to { transform: rotate(1.3deg) translateY(12px); } }
+#stage.moving .reel { opacity: .35; filter: blur(4px); }
+.reel { --holes: linear-gradient(90deg, transparent 7px, #d9d0bb 7px 18px, transparent 18px);
+  display: flex; width: max-content; height: 100%; padding: 26px 0;
+  background: var(--holes) 0 7px / 25px 12px repeat-x, var(--holes) 0 calc(100% - 7px) / 25px 12px repeat-x, #15120d;
+  animation: run var(--dur, 10s) linear infinite; will-change: transform; }
+.reel.back { animation-direction: reverse; }
+.reel { transition: opacity .5s, filter .5s; }
+@keyframes run { to { transform: translateX(-50%); } }
+.reel img { width: 200px; height: 138px; object-fit: cover; border-right: 6px solid #0b0906; filter: var(--tone); }
+
+/* ---------- 3. the machine of each era (one at a time, bottom right) ---------- */
+.machine { position: fixed; right: 3vw; bottom: 5vh; width: min(28vw, 320px); z-index: 32; overflow: visible;
+  opacity: 0; translate: 40px 0; transition: opacity .8s, translate .8s; }
+.machine.on { opacity: 1; translate: 0 0; }
+.machine .spin { transform-box: fill-box; transform-origin: center; animation: spin 1.4s linear infinite; }
+/* 1878: each camera's shutter fires in turn as the horse runs past */
+#muybridge .flash { opacity: 0; animation: flash 2.4s infinite; }
+@keyframes flash { 3% { opacity: 1; } 12% { opacity: 0; } }
+/* 1891: the film loop snakes over the rollers inside the box */
+#kinetoscope .loop { stroke-dasharray: 4 3; animation: feed .5s linear infinite; }
+@keyframes feed { to { stroke-dashoffset: -14; } }
+#kinetoscope .bulb { animation: bulb 1.9s ease-in-out infinite; }
+@keyframes bulb { 50% { opacity: .55; } }
+#beam { --w: min(28vw, 320px); position: fixed; inset: 0; z-index: 29; pointer-events: none; opacity: 0; transition: opacity 1.5s .6s;
+  clip-path: polygon(calc(97vw - var(--w) * .9) calc(95vh - var(--w) * .27), 0 -30vh, 0 80vh); }
+#beam.on { opacity: 1; }
+#beam::before { content: ""; position: absolute; inset: 0; background: linear-gradient(to left, #fff6d84d, transparent 85%); animation: beam 2.3s ease-in-out infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes beam { 40% { opacity: .85; } 70% { opacity: .95; } }
+
+/* ---------- 4. era caption and timeline ---------- */
+#scenes { position: relative; z-index: 31; }
+#shade { position: fixed; left: 0; right: 0; bottom: 0; height: 55vh; z-index: 30; pointer-events: none; background: linear-gradient(transparent, #000c 70%); }
+#caption { position: fixed; left: 5vw; bottom: 9vh; z-index: 31; max-width: min(560px, 60vw); text-shadow: 0 2px 14px #000; transition: opacity .5s, translate .5s; }
+#caption.swap { opacity: 0; translate: 0 14px; }
+#year { font-size: clamp(56px, 10vw, 132px); line-height: .9; color: #f3d48a; }
+#title { margin: 10px 0 8px; font-size: clamp(22px, 2.6vw, 32px); font-style: italic; }
+#fact { margin: 0; font: 17px/1.55 system-ui, sans-serif; color: #ddd2ba; }
+#timeline { position: fixed; left: 5vw; right: 5vw; bottom: 3vh; z-index: 31; display: flex; justify-content: space-between;
+  padding-top: 8px; border-top: 1px solid #fff3; font: 12px system-ui, sans-serif; letter-spacing: 2px; color: #fff5; }
+#timeline span { transition: color .4s; }
+#timeline .now { color: #f3d48a; }
+#skip, #enter { font: 14px system-ui, sans-serif; letter-spacing: 2px; color: #efe6d2; background: #0008; border: 1px solid #fff4; border-radius: 99px; padding: 10px 20px; cursor: pointer; }
+#skip { position: fixed; top: 3vh; right: 3vw; z-index: 60; }
+#end { position: fixed; inset: 0; z-index: 45; display: grid; place-content: center; gap: 24px; text-align: center; background: #000b;
+  opacity: 0; pointer-events: none; transition: opacity 1s; }
+#end.show { opacity: 1; pointer-events: auto; }
+#end h1 { margin: 0; font-size: clamp(40px, 7vw, 90px); font-weight: normal; color: #f3d48a; }
+#enter { justify-self: center; font-size: 16px; padding: 14px 34px; }
+
+/* ---------- 5. 1995: the film stops in the gate and burns. A canvas draws it: holes, char, glowing edges, curling pieces, ash ---------- */
+#burn { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+/* ---------- 6. modern scenes: the cameras, no film strips ---------- */
+.scene { position: fixed; inset: 0; opacity: 0; visibility: hidden; transition: opacity .9s, visibility 0s .9s; overflow: hidden; }
+.scene.on { opacity: 1; visibility: visible; transition: opacity .9s; }
+.scene.instant { transition: none; }
+.scene .spin { transform-box: fill-box; transform-origin: center; animation: spin 2s linear infinite; }
+.hud { position: absolute; left: 3%; right: 3%; display: flex; justify-content: space-between; font: 600 clamp(9px, 1vw, 13px) ui-monospace, Consolas, monospace; color: #fff; text-shadow: 0 1px 3px #000; }
+.hud.top { top: 4%; } .hud.bottom { bottom: 4%; }
+.rec { color: #ff3b30; animation: rec 1s steps(1) infinite; }
+@keyframes rec { 50% { opacity: 0; } }
+
+/* 2002: the studio floor. The digital camera that was filming the film, and the monitor showing what it records */
+#s-digital { background: linear-gradient(to top, #16181c 0 20%, #0b0c0e 20.3%, transparent 21%), radial-gradient(ellipse at 22% -10%, #fff4dc14, transparent 55%); }
+.f900 { position: absolute; right: 2vw; bottom: 7vh; width: min(44vw, 580px); filter: drop-shadow(0 0 40px #fff2dc22); }
+#s-digital::before { content: ""; position: absolute; right: 0; bottom: 0; width: 70vw; height: 80vh; background: radial-gradient(ellipse at 70% 80%, #fff4dc1f, transparent 60%); }
+.tally { animation: rec 1s steps(1) infinite; }
+.village { position: absolute; top: 8vh; left: 5vw; width: min(34vw, 56vh); aspect-ratio: 16 / 9; background: #000; box-shadow: 0 0 0 9px #16181b, 0 0 0 11px #2c3035, 0 24px 60px #000; }
+.village canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.village .tag { position: absolute; top: calc(100% + 16px); left: 0; font: 11px ui-monospace, monospace; letter-spacing: 3px; color: #fff7; }
+
+/* 2008: the IMAX camera, its 70 mm film running sideways, and how big its frame is next to 35 mm */
+/* first the two frames big, at true scale (35 mm 22 x 16 mm inside IMAX 70 x 48.5 mm), then they move to the top left */
+.cmp { position: absolute; left: 50%; top: 45%; width: min(66vw, 96vh); aspect-ratio: 70 / 48.5; translate: -50% -50%; transform-origin: 0 0;
+  transition: transform 1.6s cubic-bezier(.65, 0, .35, 1); }
+.cmp .f70, .cmp .f35 { position: absolute; overflow: hidden; }
+.cmp .f70 { inset: 0; outline: 3px solid #f3d48a; transform: scale(.314, .33); opacity: 0; transition: transform 1.8s cubic-bezier(.65, 0, .35, 1), opacity .5s; }
+#s-imax.grow .f70 { transform: none; opacity: 1; }
+.cmp .f70 img { opacity: .6; }
+.cmp .f35 { left: 50%; top: 50%; width: 31.43%; height: 32.99%; translate: -50% -50%; outline: 3px solid #fff; box-shadow: 0 0 30px #000; }
+.cmp img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cmp .grid { position: absolute; left: 50%; top: 50%; width: 94.29%; height: 98.97%; translate: -50% -50%; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); }
+.cmp .grid i { outline: 2px dashed #ffffffb0; outline-offset: -1px; opacity: 0; transition: opacity .35s; }
+#s-imax.tile .grid i { opacity: 1; }
+.cmp span { position: absolute; font: 2.5vh ui-monospace, Consolas, monospace; letter-spacing: .25vh; white-space: nowrap; text-shadow: 0 2px 8px #000, 0 0 3px #000; }
+.cmp .l70 { bottom: calc(100% + 1.4vh); left: 0; color: #f3d48a; opacity: 0; transition: opacity .6s 1.2s; }
+#s-imax.grow .l70 { opacity: 1; }
+.cmp .l35 { top: calc(66.5% + 1vh); left: 50%; translate: -50% 0; color: #fff; }
+.cmp .x10 { top: calc(100% + 1.2vh); right: 0; font: italic 4.4vh Georgia, serif; letter-spacing: 0; color: #f3d48a; opacity: 0; transition: opacity .6s .9s; }
+#s-imax.tile .x10 { opacity: 1; }
+#caption.later { opacity: 0; }
+body[data-scene="imax"] #caption { max-width: min(520px, 42vw); }
+.rig { position: absolute; right: 3vw; bottom: 7vh; width: min(48vw, 660px); aspect-ratio: 640 / 440; opacity: 0; transition: opacity 1.2s .5s; }
+#s-imax.docked .rig { opacity: 1; }
+.rig svg { width: 100%; height: 100%; animation: rattle .1s steps(2) infinite; }
+@keyframes rattle { 50% { transform: translate(.7px, -.5px); } }
+.rig .noise path { animation: noise 1.2s ease-out infinite; opacity: 0; }
+.rig .noise path:nth-child(2) { animation-delay: .2s; } .rig .noise path:nth-child(3) { animation-delay: .4s; }
+@keyframes noise { 20% { opacity: .9; } 100% { opacity: 0; } }
+.gate { position: absolute; left: 34.4%; top: 48.9%; width: 37.5%; height: 18.2%; overflow: hidden; border-radius: 3px; background: #0a0a0a; box-shadow: inset 0 0 14px #000; }
+.run70 { --holes: linear-gradient(90deg, transparent 3px, #d9d0bb 3px 7px, transparent 7px); display: flex; width: max-content; height: 100%; padding: 9px 0;
+  background: var(--holes) 0 2px / 10px 5px repeat-x, var(--holes) 0 calc(100% - 2px) / 10px 5px repeat-x, #15120d; animation: run 3s linear infinite reverse; }
+.run70 img { height: 100%; aspect-ratio: 1.43; object-fit: cover; border-right: 3px solid #0b0906; }
+.gate-label { position: absolute; left: 34.4%; top: 69%; font: 11px ui-monospace, monospace; letter-spacing: 2px; color: #f3d48a; white-space: nowrap; }
+
+/* 2009: a 3D rig (one camera per eye) and a motion-capture stage feeding a "virtual camera" */
+.mocap { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mocap .track { stroke-dasharray: 3 6; animation: track 1.1s linear infinite; }
+@keyframes track { 50% { opacity: .25; } to { stroke-dashoffset: -18; } }
+.mocap .glow { animation: bulb 1.4s ease-in-out infinite; }
+body[data-scene="stereo"] #caption { max-width: min(500px, 34vw); }
+
+/* 2019: inside the Volume, a curved wall of LED screens */
+#s-volume { perspective: 720px; perspective-origin: 50% 40%; background: radial-gradient(ellipse at 50% 100%, #1a2230, #000 60%); }
+.ring { position: absolute; left: 50%; top: 40%; transform-style: preserve-3d; animation: look 11s ease-in-out infinite alternate; }
+@keyframes look { from { transform: rotateY(-13deg); } to { transform: rotateY(13deg); } }
+.led { position: absolute; width: 9vw; height: 64vh; outline: 1px solid #000; background-size: calc(9vw * 15) 100%; filter: brightness(1.15) saturate(1.2); }
+.led::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, #0007 0 1px, transparent 1px 4px), repeating-linear-gradient(90deg, #0007 0 1px, transparent 1px 4px); }
+.crew { position: absolute; left: 58%; bottom: 0; translate: -50% 0; width: min(66vw, 860px); }
+.crew .dolly { animation: dolly 11s ease-in-out infinite alternate; }
+@keyframes dolly { from { transform: translateX(-26px); } to { transform: translateX(26px); } }
+/* the "inner frustum": the patch of wall the camera sees, which the engine renders sharpest and moves with the camera */
+.frustum { position: absolute; left: 50%; top: 38%; width: 24vw; height: 36vh; translate: -50% -50%; outline: 1.5px solid #ffffffb0; background: #ffffff0d;
+  box-shadow: 0 0 40px #ffffff18 inset; animation: frustum 11s ease-in-out infinite alternate; }
+.frustum span { position: absolute; top: 8px; left: 10px; font: 600 11px ui-monospace, Consolas, monospace; letter-spacing: 2px; color: #fffc; text-shadow: 0 1px 3px #000; }
+@keyframes frustum { from { transform: translateX(5vw); } to { transform: translateX(-5vw); } }
+body[data-scene="volume"] #caption { max-width: min(470px, 34vw); }
+
+/* 2025: twenty phones on an arc, all recording at once (28 Years Later) */
+.phones { position: absolute; inset: 0; width: 100%; height: 100%; }
+.phones .rec { animation: rec 1s steps(1) infinite; }
+.phones .sel { opacity: 0; }
+.phones .ph.on .sel { opacity: 1; }
+.phones .fire { opacity: 0; }
+.phones.snap .fire { animation: fire .6s ease-out; }
+@keyframes fire { 8% { opacity: .55; } 100% { opacity: 0; } }
+body[data-scene="phones"] #caption { max-width: min(480px, 34vw); }
+
+@media (prefers-reduced-motion: reduce) { .reel, .strip, .strip::before, .strip::after, #grain, #flicker, .machine *, .scene * { animation: none !important; } }
+</style></head><body>
+
+<div id="stage"></div>
+<svg id="projector" class="machine" viewBox="0 0 300 230" aria-hidden="true">
+  <path d="M110 60 L150 125 M215 70 L200 125" stroke="#6b5d44" stroke-width="3"/>
+  <g class="spin"><circle cx="110" cy="60" r="54" fill="#231e16" stroke="#c9b98f" stroke-width="4"/><circle cx="110" cy="30" r="12" fill="#0c0a07"/><circle cx="84" cy="75" r="12" fill="#0c0a07"/><circle cx="136" cy="75" r="12" fill="#0c0a07"/><circle cx="110" cy="60" r="6" fill="#c9b98f"/></g>
+  <g class="spin"><circle cx="215" cy="70" r="44" fill="#231e16" stroke="#c9b98f" stroke-width="4"/><circle cx="215" cy="46" r="10" fill="#0c0a07"/><circle cx="194" cy="82" r="10" fill="#0c0a07"/><circle cx="236" cy="82" r="10" fill="#0c0a07"/><circle cx="215" cy="70" r="5" fill="#c9b98f"/></g>
+  <rect x="70" y="112" width="190" height="80" rx="10" fill="#2b251c" stroke="#8d7d5c" stroke-width="3"/>
+  <rect x="30" y="132" width="44" height="36" rx="6" fill="#3a3226" stroke="#8d7d5c" stroke-width="3"/>
+  <circle cx="30" cy="150" r="16" fill="#fff6d8"/>
+  <path d="M110 192 L90 228 M220 192 L240 228" stroke="#8d7d5c" stroke-width="5" stroke-linecap="round"/>
+</svg>
+<svg id="muybridge" class="machine" viewBox="0 0 300 230" aria-hidden="true">
+  <defs><g id="cam">
+    <path d="M25 36 L6 82 M25 36 L44 82 M25 36 L25 84" stroke="#8a6a44" stroke-width="3" stroke-linecap="round"/>
+    <rect x="0" y="0" width="50" height="36" rx="2" fill="#6b4a2b" stroke="#2b1d10" stroke-width="2"/>
+    <rect x="4" y="4" width="42" height="28" fill="none" stroke="#8d6a43" stroke-width="1.5"/>
+    <circle cx="25" cy="18" r="11" fill="#b8955a" stroke="#2b1d10" stroke-width="2"/><circle cx="25" cy="18" r="6.5" fill="#0c0a07"/>
+    <circle cx="23" cy="16" r="2" fill="#fff6d8" opacity=".6"/>
+  </g></defs>
+  <path d="M0 150 L300 220" stroke="#e8dfc8" stroke-opacity=".25" stroke-width="2"/>
+  <use href="#cam" transform="translate(4 112) scale(0.5)"/><circle class="flash" cx="16.5" cy="121.0" r="8.0" fill="#fffbe8" style="animation-delay: 0.00s"/>
+  <path d="M16.5 151 L-23.5 232" stroke="#e8dfc8" stroke-opacity=".35" stroke-width=".8"/>
+  <use href="#cam" transform="translate(42 114) scale(0.6)"/><circle class="flash" cx="57.0" cy="124.8" r="9.6" fill="#fffbe8" style="animation-delay: 0.12s"/>
+  <path d="M57.0 154 L17.0 232" stroke="#e8dfc8" stroke-opacity=".35" stroke-width=".8"/>
+  <use href="#cam" transform="translate(86 116) scale(0.7)"/><circle class="flash" cx="103.5" cy="128.6" r="11.2" fill="#fffbe8" style="animation-delay: 0.24s"/>
+  <path d="M103.5 164 L63.5 232" stroke="#e8dfc8" stroke-opacity=".35" stroke-width=".8"/>
+  <use href="#cam" transform="translate(134 120) scale(0.8)"/><circle class="flash" cx="154.0" cy="134.4" r="12.8" fill="#fffbe8" style="animation-delay: 0.36s"/>
+  <path d="M154.0 174 L114.0 232" stroke="#e8dfc8" stroke-opacity=".35" stroke-width=".8"/>
+  <use href="#cam" transform="translate(186 124) scale(0.9)"/><circle class="flash" cx="208.5" cy="140.2" r="14.4" fill="#fffbe8" style="animation-delay: 0.48s"/>
+  <path d="M208.5 186 L168.5 232" stroke="#e8dfc8" stroke-opacity=".35" stroke-width=".8"/>
+  <use href="#cam" transform="translate(242 129) scale(1)"/><circle class="flash" cx="267.0" cy="147.0" r="16.0" fill="#fffbe8" style="animation-delay: 0.60s"/>
+  <path d="M267.0 199 L227.0 232" stroke="#e8dfc8" stroke-opacity=".35" stroke-width=".8"/>
+</svg>
+<svg id="kinetoscope" class="machine" viewBox="0 0 300 230" aria-hidden="true">
+  <defs><radialGradient id="glow"><stop offset="0" stop-color="#fff2c0"/><stop offset="1" stop-color="#fff2c0" stop-opacity="0"/></radialGradient></defs>
+  <ellipse cx="155" cy="226" rx="80" ry="6" fill="#000" opacity=".5"/>
+  <path d="M132 52 L140 24 H170 L178 52 Z" fill="#4a3220" stroke="#2b1d10" stroke-width="2"/>
+  <ellipse cx="155" cy="23" rx="17" ry="5" fill="#0c0a07" stroke="#b8955a" stroke-width="2.5"/>
+  <rect x="92" y="50" width="126" height="174" rx="3" fill="#6b4a2b" stroke="#2b1d10" stroke-width="2.5"/>
+  <rect x="99" y="57" width="112" height="160" fill="none" stroke="#8d6a43" stroke-width="2"/>
+  <rect x="106" y="64" width="98" height="126" fill="#0d0b08" stroke="#b8955a" stroke-width="2"/>
+  <circle class="bulb" cx="155" cy="72" r="22" fill="url(#glow)"/>
+  <path class="loop" d="M122 80 V178 M141 178 V80 M160 80 V178 M179 178 V80" stroke="#c9a96a" stroke-width="5" fill="none"/>
+  <path d="M122 178 Q131 190 141 178 M141 80 Q150 68 160 80 M160 178 Q169 190 179 178 M179 80 Q150 62 122 80" stroke="#c9a96a" stroke-width="3" fill="none" opacity=".7"/>
+  <circle cx="122" cy="80" r="4" fill="#3a3226" stroke="#b8955a" stroke-width="1.5"/><circle cx="122" cy="178" r="4" fill="#3a3226" stroke="#b8955a" stroke-width="1.5"/><circle cx="141" cy="80" r="4" fill="#3a3226" stroke="#b8955a" stroke-width="1.5"/><circle cx="141" cy="178" r="4" fill="#3a3226" stroke="#b8955a" stroke-width="1.5"/><circle cx="160" cy="80" r="4" fill="#3a3226" stroke="#b8955a" stroke-width="1.5"/><circle cx="160" cy="178" r="4" fill="#3a3226" stroke="#b8955a" stroke-width="1.5"/><circle cx="179" cy="80" r="4" fill="#3a3226" stroke="#b8955a" stroke-width="1.5"/><circle cx="179" cy="178" r="4" fill="#3a3226" stroke="#b8955a" stroke-width="1.5"/>
+  <rect x="118" y="197" width="74" height="13" rx="2" fill="#b8955a"/>
+  <text x="155" y="207" text-anchor="middle" font-size="8" font-family="Georgia, serif" letter-spacing="1.5" fill="#2b1d10">KINETOSCOPE</text>
+  <rect x="198" y="40" width="14" height="4" rx="1" fill="#0c0a07" stroke="#b8955a"/>
+</svg>
+<div id="beam"></div>
+<div id="scenes">
+  <div id="s-digital" class="scene">
+  <div class="village"><canvas width="1280" height="720"></canvas>
+    <div class="hud top"><span class="rec">&#9679; REC</span><span class="tc">01:00:00:00</span></div>
+    <div class="hud bottom"><span>HD TAPE</span><span>1080 &nbsp; 24p</span></div><span class="tag">VIDEO VILLAGE: WHAT THE CAMERA SEES</span></div>
+  <svg class="f900" viewBox="0 0 440 330" aria-hidden="true">
+    <ellipse cx="236" cy="308" rx="130" ry="10" fill="#000" opacity=".7"/>
+    <path d="M236 200 L158 306 M236 200 L314 306 M236 200 L238 312" stroke="#3b3f45" stroke-width="7" stroke-linecap="round"/>
+    <path d="M186 264 L288 264" stroke="#2a2d31" stroke-width="4"/>
+    <rect x="210" y="186" width="52" height="20" rx="4" fill="#24272b" stroke="#50555c" stroke-width="2"/>
+    <path d="M260 196 L336 218" stroke="#50555c" stroke-width="6" stroke-linecap="round"/>
+    <g transform="rotate(16 236 186)">
+      <rect x="320" y="112" width="26" height="62" rx="4" fill="#1a1c1f" stroke="#454a52" stroke-width="2"/>
+      <path d="M176 104 V86 H296 V104" fill="none" stroke="#1d2024" stroke-width="8" stroke-linejoin="round"/>
+      <rect x="150" y="104" width="172" height="78" rx="7" fill="#2c3035" stroke="#5a6068" stroke-width="2.5"/>
+      <rect x="160" y="114" width="70" height="40" rx="3" fill="#0e1712" stroke="#3a4a40"/>
+      <text x="166" y="130" font-size="11" font-family="ui-monospace, monospace" fill="#6dff9b">24P  HD</text>
+      <text x="166" y="146" font-size="10" font-family="ui-monospace, monospace" fill="#6dff9b">TC 01:00</text>
+      <circle cx="246" cy="121" r="4" fill="#8a9099"/><circle cx="260" cy="121" r="4" fill="#8a9099"/><circle cx="274" cy="121" r="4" fill="#c9302c"/>
+      <rect x="244" y="134" width="68" height="22" rx="3" fill="#24282c" stroke="#4a5058"/>
+      <text x="252" y="149" font-size="9" font-family="system-ui, sans-serif" letter-spacing="1" fill="#8a9099">HD TAPE</text>
+      <text x="160" y="172" font-size="11" font-family="system-ui, sans-serif" letter-spacing="2" fill="#c9ced6">DIGITAL 24P</text>
+      <path d="M178 92 L156 82" stroke="#1d2024" stroke-width="6"/>
+      <rect x="104" y="64" width="60" height="26" rx="6" fill="#1d2024" stroke="#3a3e44"/><rect x="92" y="68" width="14" height="18" rx="4" fill="#0b0c0e"/>
+      <circle class="tally" cx="300" cy="96" r="5" fill="#ff3b30"/>
+      <rect x="70" y="118" width="82" height="52" rx="4" fill="#121315" stroke="#3a3e44" stroke-width="2"/>
+      <path d="M86 118 V170 M100 118 V170 M124 118 V170" stroke="#26292d" stroke-width="5"/>
+      <path d="M72 110 L28 92 L28 196 L72 178 Z" fill="#16171a" stroke="#3a3e44" stroke-width="2"/>
+      <ellipse cx="31" cy="144" rx="4" ry="38" fill="#4a7fb0" opacity=".45"/>
+    </g>
+  </svg></div>
+  <div id="s-imax" class="scene">
+    <div class="cmp"><div class="f70"><img alt=""></div>
+      <div class="grid"><i style="transition-delay: 0.00s"></i><i style="transition-delay: 0.12s"></i><i style="transition-delay: 0.24s"></i><i style="transition-delay: 0.84s"></i><i style="transition-delay: 0.48s"></i><i style="transition-delay: 0.36s"></i><i style="transition-delay: 0.72s"></i><i style="transition-delay: 0.60s"></i><i style="transition-delay: 0.96s"></i></div>
+      <div class="f35"><img alt=""></div>
+      <span class="l70">IMAX 15/70 &nbsp; 70 x 48.5 mm</span><span class="l35">35 mm &nbsp; 22 x 16 mm</span><span class="x10">about 10x the area</span></div>
+    <div class="rig"><svg viewBox="0 0 640 440" aria-hidden="true">
+      <ellipse cx="330" cy="428" rx="240" ry="12" fill="#000" opacity=".7"/>
+      <path d="M262 350 L218 426 M398 350 L442 426 M330 350 L330 430" stroke="#3a3d44" stroke-width="10" stroke-linecap="round"/>
+      <rect x="236" y="330" width="188" height="22" rx="4" fill="#202226" stroke="#4a4d55" stroke-width="2"/>
+      <rect x="286" y="316" width="88" height="16" fill="#2a2c31"/>
+      <rect x="215" y="24" width="250" height="152" rx="74" fill="#26282d" stroke="#4f535c" stroke-width="3"/>
+      <g class="spin"><circle cx="287" cy="100" r="54" fill="#17181b" stroke="#5a5e68" stroke-width="2"/><circle cx="287" cy="100" r="42" fill="#3a2a18"/><circle cx="287" cy="100" r="11" fill="#5a5e68"/><path d="M287 58 V142 M245 100 H329" stroke="#17181b" stroke-width="5"/></g>
+      <g class="spin"><circle cx="393" cy="100" r="54" fill="#17181b" stroke="#5a5e68" stroke-width="2"/><circle cx="393" cy="100" r="30" fill="#3a2a18"/><circle cx="393" cy="100" r="11" fill="#5a5e68"/><path d="M393 58 V142 M351 100 H435" stroke="#17181b" stroke-width="5"/></g>
+      <rect x="180" y="168" width="320" height="152" rx="10" fill="#1d1f23" stroke="#4f535c" stroke-width="3"/>
+      <rect x="214" y="209" width="252" height="92" rx="5" fill="#0a0a0a" stroke="#3a3d44" stroke-width="2"/>
+      <text x="198" y="194" font-size="13" font-family="system-ui, sans-serif" letter-spacing="3" fill="#8f96a3">70 MM  15 PERF</text>
+      <rect x="90" y="194" width="92" height="102" rx="6" fill="#111215" stroke="#3a3d44" stroke-width="2"/>
+      <path d="M108 194 V296 M128 194 V296 M152 194 V296" stroke="#24262b" stroke-width="7"/>
+      <path d="M92 184 L34 156 L34 334 L92 306 Z" fill="#15161a" stroke="#3a3d44" stroke-width="2"/>
+      <ellipse cx="37" cy="245" rx="4" ry="62" fill="#4a7fb0" opacity=".4"/>
+      <rect x="500" y="194" width="66" height="34" rx="8" fill="#26282d" stroke="#4f535c" stroke-width="2"/><rect x="562" y="198" width="16" height="26" rx="5" fill="#0b0c0e"/>
+      <g class="noise" fill="none" stroke="#f3d48a" stroke-width="3" stroke-linecap="round"><path d="M512 150 q16 -18 0 -36"/><path d="M534 162 q30 -32 0 -64"/><path d="M556 174 q44 -46 0 -92"/></g>
+    </svg><div class="gate"><div class="run70"></div></div><span class="gate-label">&#8592; THE FILM RUNS SIDEWAYS</span></div>
+  </div>
+  <div id="s-stereo" class="scene"><svg class="mocap" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg></div>
+  <div id="s-volume" class="scene"><div class="ring"></div><div class="frustum"><span>CAMERA VIEW: RENDERED SHARPEST</span></div>
+    <svg class="crew" viewBox="0 0 600 240" aria-hidden="true">
+      <defs>
+        <path id="ac-body" d="M253 40 C262 40 266.5 47 266 56 C266 63 265 67 263 70 L262 75 C268 77 276 78 283 81 C290 84 293 91 292 99 C291 106 287 110 282 112 C279 122 275 134 272 144 C275 152 277 160 277 168 C279 182 278 196 277 210 C278 219 282 223 285 228 L264 228 C263 221 265 214 265.5 206 C265 194 263 182 260.5 171 L256.5 166 L252 171 C250 184 248 196 248 208 C248 216 249 222 250 228 L228 228 C231 222 234.5 218 235 210 C234 196 232 182 233 168 C233 160 235 152 238 144 C234.5 134 230.5 122 228 112 C223 110 218.5 106 218 99 C217 91 220 84 227 81 C234 78 241 77 246 75 L244 70 C241.5 67 240.5 62 241 56 C240.5 47 244.5 40 253 40 Z M281 104 C288 104 293 110 292 120 C292 128 291 134 289 138 C287 143 282 148 276 151 C272 153 268 151 268 147 C268 143 271 141 274 140 C278 138 281 135 282 131 C281 124 279 116 279 110 Z M229 104 C222 104 217 110 217.5 118 C217.5 124 218 129 220 132 C224 133 230 128 236 123 C239 122 242 121 243 118 C243 114 240 112 237 113 C233 115 229 119 226 120 C226 114 228 109 229 104 Z"/>
+        <path id="ac-arms" d="M281 104 C288 104 293 110 292 120 C292 128 291 134 289 138 C287 143 282 148 276 151 C272 153 268 151 268 147 C268 143 271 141 274 140 C278 138 281 135 282 131 C281 124 279 116 279 110 Z M229 104 C222 104 217 110 217.5 118 C217.5 124 218 129 220 132 C224 133 230 128 236 123 C239 122 242 121 243 118 C243 114 240 112 237 113 C233 115 229 119 226 120 C226 114 228 109 229 104 Z"/>
+        <clipPath id="ac-bodyclip"><use href="#ac-body"/></clipPath>
+        <linearGradient id="ac-capeg" x1="0" x2="1"><stop offset="0" stop-color="#3a2416"/><stop offset=".35" stop-color="#120d0a"/><stop offset="1" stop-color="#08090b"/></linearGradient>
+        <linearGradient id="ac-shade" x1="0" x2="1"><stop offset="0" stop-color="#3b2a1d"/><stop offset=".3" stop-color="#121418"/><stop offset=".7" stop-color="#0e1219"/><stop offset="1" stop-color="#22324c"/></linearGradient>
+        <radialGradient id="ac-floorglow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffb070" stop-opacity=".25"/><stop offset="1" stop-color="#ffb070" stop-opacity="0"/></radialGradient>
+      </defs>
+      <ellipse cx="256" cy="229" rx="70" ry="7" fill="url(#ac-floorglow)"/>
+      <ellipse cx="257" cy="229" rx="30" ry="3" fill="#000" opacity=".85"/>
+      <defs>
+        <linearGradient id="ac-fadev" x1="0" y1="0" x2="0" y2="1"><stop offset=".15" stop-color="#fff"/><stop offset=".75" stop-color="#777"/><stop offset="1" stop-color="#333"/></linearGradient>
+        <mask id="ac-rimL" maskUnits="userSpaceOnUse" x="180" y="30" width="160" height="205"><use href="#ac-body" fill="url(#ac-fadev)"/><use href="#ac-body" transform="translate(1.6 .6)" fill="#000"/></mask>
+        <mask id="ac-rimR" maskUnits="userSpaceOnUse" x="180" y="30" width="160" height="205"><use href="#ac-body" fill="url(#ac-fadev)"/><use href="#ac-body" transform="translate(-1.3 .6)" fill="#000"/></mask>
+        <linearGradient id="ac-suit" x1="0" x2="1"><stop offset="0" stop-color="#3a2c22"/><stop offset=".35" stop-color="#1b1b1f"/><stop offset=".7" stop-color="#171b23"/><stop offset="1" stop-color="#26324a"/></linearGradient>
+        <linearGradient id="ac-plate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4038"/><stop offset=".5" stop-color="#25252a"/><stop offset="1" stop-color="#1a1c21"/></linearGradient>
+        <linearGradient id="ac-visorg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a0b0e"/><stop offset=".42" stop-color="#20150f"/><stop offset=".55" stop-color="#8a4a26"/><stop offset=".66" stop-color="#22140f"/><stop offset="1" stop-color="#060709"/></linearGradient>
+      </defs>
+      <g class="actor">
+        <!-- cape hanging behind from both shoulders -->
+        <path d="M227 84 C220 112 212 160 210 214 C224 220 244 220 256 218 C270 220 290 219 300 214 C296 160 290 112 283 84 Z" fill="#0c0b0b"/>
+        <path d="M227 84 C220 112 212 160 210 214" fill="none" stroke="#ffb26a" stroke-width="1" stroke-opacity=".35"/>
+        <use href="#ac-body" fill="url(#ac-suit)"/>
+        <g clip-path="url(#ac-bodyclip)">
+          <!-- muscle under the suit: pecs, abs, thighs -->
+          <g fill="none" stroke="#000" stroke-opacity=".45" stroke-width=".8" stroke-linecap="round">
+            <path d="M255 94 V116 M240 108 C246 113 251 113 255 110 C259 113 264 113 270 108 M247 122 H263 M248 130 H262 M249 137 H261 M243 178 C245 186 246 194 245 202 M268 178 C266 186 265 194 266 202"/>
+          </g>
+          <!-- armour: chest plate, ab plates, thigh, knee and shin plates -->
+          <path d="M234 88 C244 92 266 92 276 88 C277 98 275 106 270 111 C265 113 260 112 255 109 C250 112 245 113 240 111 C235 106 233 98 234 88 Z" fill="url(#ac-plate)"/>
+          <path d="M234 88 C244 92 266 92 276 88" fill="none" stroke="#f0c896" stroke-width=".7" stroke-opacity=".6"/>
+          <path d="M255 92 V108" stroke="#0d0e11" stroke-width=".8"/>
+          <path d="M246 119 H264 L263 126 H247 Z M247.5 128 H262.5 L262 134 H248 Z" fill="url(#ac-plate)" opacity=".75"/>
+          <path d="M235 152 C240 150 246 150 251 153 L249 168 C245 170 239 170 235.5 168 Z M260 153 C265 150 271 150 276 152 L275.5 168 C272 170 266 170 262 168 Z" fill="url(#ac-plate)" opacity=".85"/>
+          <path d="M236 180 C239 176 245 176 248.5 180 L248 188 C245 190 239 190 236 188 Z M263.5 179 C267 175 273 175 276 179 L276 187 C273 189 267 189 264 187 Z" fill="url(#ac-plate)"/>
+          <path d="M236.5 193 C240 191 245 191 248.3 193 L247.8 210 C244 211.5 240 211.5 236.8 210 Z M264.5 192 C268 190 273 190 276.3 192 L276.6 209 C273 210.5 269 210.5 265.5 209 Z" fill="url(#ac-plate)" opacity=".8"/>
+          <path d="M238 143 C248 146 262 146 272 143" fill="none" stroke="#2c2118" stroke-width="4.5"/>
+          <rect x="251.5" y="141.8" width="6" height="4.5" rx="1" fill="#8d7650"/>
+          <rect x="275" y="148" width="5.5" height="14" rx="1.5" fill="#0d0e10"/>
+        </g>
+        <!-- arms over the torso, a dark line where they cross the chest -->
+        <use href="#ac-arms" fill="url(#ac-suit)" stroke="#050506" stroke-width=".8"/>
+        <g clip-path="url(#ac-armclip)">
+          <!-- pauldrons and gauntlets -->
+          <path d="M216.5 100 C216 89 222 82 232 81 C233 89 232 98 229 106 C224 107 219 105 216.5 100 Z M293.5 100 C294 89 288 82 278 81 C277 89 278 98 281 106 C286 107 291 105 293.5 100 Z" fill="url(#ac-plate)"/>
+          <path d="M220 124 L236 116 L240 121 L224 131 Z M277 134 L289 129 L288 141 L277 148 Z" fill="url(#ac-plate)" opacity=".85"/>
+        </g>
+        <path d="M216.5 100 C216 89 222 82 232 81 C233 89 232 98 229 106 C224 107 219 105 216.5 100 Z M293.5 100 C294 89 288 82 278 81 C277 89 278 98 281 106 C286 107 291 105 293.5 100 Z" fill="url(#ac-plate)"/>
+        <path d="M217 98 C217 89 222 83 231 82" fill="none" stroke="#ffcf9c" stroke-width=".8" stroke-opacity=".7"/>
+        <!-- rifle, held across the body at the ready: an original design, barrel, handguard, receiver, scope, magazine, stock -->
+        <g transform="translate(213.7 92.4) rotate(43.1) scale(1.3)">
+          <rect x="0" y="-1.1" width="22" height="2.2" fill="#2a2b31"/>
+          <rect x="-1.5" y="-1.6" width="3" height="3.2" rx=".6" fill="#2a2b30"/>
+          <path d="M18 -3 H40 L41 2.6 H18.5 Z" fill="#34353c"/>
+          <path d="M21 -1 H37 M21 .8 H37" stroke="#0b0c0e" stroke-width=".5"/>
+          <path d="M38 -4.2 H63 L64 3.4 H38 Z" fill="#2c2d33"/>
+          <path d="M43 -4.2 V-6.2 H45 M54 -4.2 V-6.2 H52" fill="none" stroke="#1e1f24" stroke-width="1.2"/>
+          <rect x="41.5" y="-9.2" width="15" height="3.4" rx="1.6" fill="#17181c"/>
+          <circle cx="41.8" cy="-7.5" r="1.4" fill="#ff9a50" opacity=".9"/>
+          <path d="M50 3.4 L56 3.4 L58 13 L52.5 13.8 Z" fill="#26272c"/>
+          <path d="M60 3.4 L64 3.4 L65.5 11 L61.5 11.5 Z" fill="#212226"/>
+          <path d="M64 -3.6 L86 -2.6 L87 5.2 L80 5.2 L64 3.4 Z" fill="#33302c"/>
+          <path d="M0 -1.1 H22 M18 -3 H40 M38 -4.2 H63 L86 -2.6" fill="none" stroke="#ffbf84" stroke-width=".45" stroke-opacity=".45"/>
+        </g>
+        <!-- gloved hands gripping it -->
+        <ellipse cx="237.6" cy="114.8" rx="3.6" ry="3.1" fill="#2a2420"/>
+        <ellipse cx="271.5" cy="146.5" rx="3.5" ry="3.2" fill="#22252c"/>
+        <!-- rim light: thin, only on the edges facing each half of the wall, fading toward the feet -->
+        <use href="#ac-body" fill="#ffb878" mask="url(#ac-rimL)" opacity=".8"/>
+        <use href="#ac-body" fill="#a9c8ff" mask="url(#ac-rimR)" opacity=".55"/>
+        <!-- helmet: dark glass faceplate with the sunset reflected in a soft band -->
+        <path d="M244 50.5 C248 48.5 258.5 48.5 263 50.5 C264 56 263.5 62 260.5 66 C256 68.2 250.5 68.2 246.5 66 C243.5 62 243 56 244 50.5 Z" fill="url(#ac-visorg)"/>
+        <circle cx="265.3" cy="58.5" r="2.3" fill="#24262c"/>
+        <path d="M246 45.5 C248 43 250.5 42 253 41.8" fill="none" stroke="#ffe0b8" stroke-width="1.1" stroke-linecap="round" opacity=".7"/>
+      </g>
+      <defs><clipPath id="ac-armclip"><use href="#ac-arms"/></clipPath></defs>
+      <path d="M330 233 H600 M330 238 H600" stroke="#2a2e35" stroke-width="2"/>
+      <g class="dolly" fill="#050608">
+        <rect x="396" y="206" width="84" height="16" rx="3"/><circle cx="410" cy="226" r="7"/><circle cx="466" cy="226" r="7"/>
+        <rect x="432" y="146" width="10" height="62"/>
+        <rect x="402" y="118" width="70" height="32" rx="4"/>
+        <rect x="374" y="124" width="30" height="20" rx="2"/><path d="M356 116 L376 124 V144 L356 152 Z"/>
+        <rect x="438" y="98" width="30" height="18" rx="2" fill="#9fc4ff" opacity=".45"/>
+        <circle cx="356" cy="134" r="3" fill="#ff3b30"/>
+        <circle cx="508" cy="102" r="12"/><path d="M490 120 Q508 112 526 120 L534 228 L484 228 Z"/><path d="M492 132 L470 138" stroke="#050608" stroke-width="9" stroke-linecap="round"/>
+      </g>
+      <rect x="0" y="230" width="600" height="10" fill="#050608"/>
+    </svg></div>
+  <div id="s-phones" class="scene"><svg class="phones" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg></div>
+</div>
+<div id="shade"></div>
+<div id="caption" class="swap"><div id="year"></div><div id="title"></div><p id="fact"></p></div>
+<div id="timeline"></div>
+
+<div id="leader"><div class="h"></div><div class="v"></div><div id="dial"><div id="count">3</div></div></div>
+<div id="end"><h1>Now showing</h1><button id="enter">ENTER</button></div>
+<button id="skip">SKIP &#8250;</button>
+<div id="vignette"></div><div id="flicker"></div><div id="grain"></div>
+
+<script>
+// Each era: the Wikipedia pages whose lead picture goes on the strips, plus how the film "looks" in that era.
+// speed = pixels per second, flick / grain = how worn the picture looks.
+const eras = [
+  { year: "1878", layout: "sketch", machine: "muybridge", title: "The Horse in Motion", pages: ["The_Horse_in_Motion", "Zoopraxiscope"], tone: "sepia(1) contrast(1.3) brightness(.9)", speed: 300, flick: .3, grain: .25,
+    fact: "Eadweard Muybridge lined up 12 cameras along a racetrack to answer a famous question: does a galloping horse ever lift all four hooves at once? It does. Shown in order, his stills moved." },
+  { year: "1888", layout: "slope", title: "The First Film", pages: ["Roundhay_Garden_Scene", "Louis_Le_Prince"], tone: "sepia(1) contrast(1.2)", speed: 340, flick: .28, grain: .24,
+    fact: "Louis Le Prince filmed about two seconds of his family walking in a garden in Leeds, England. It is the oldest motion picture that still survives." },
+  { year: "1891", layout: "curtain", machine: "kinetoscope", title: "The Kinetoscope", pages: ["Fred_Ott's_Sneeze", "Kinetoscope", "Dickson_Experimental_Sound_Film"], tone: "sepia(.9) contrast(1.2)", speed: 400, flick: .25, grain: .22,
+    fact: "Thomas Edison's lab built a peephole box: one person at a time bent over it to watch a short loop of film. There was no screen yet." },
+  { year: "1895", layout: "fan", title: "The Cinématographe", pages: ["Workers_Leaving_the_Lumière_Factory", "Cinématographe", "Auguste_and_Louis_Lumière", "L'Arrivée_d'un_train_en_gare_de_La_Ciotat"], tone: "sepia(.8) contrast(1.15)", speed: 440, flick: .22, grain: .2,
+    fact: "The Lumière brothers built a camera that was also a projector. On 28 December 1895 in Paris they held the first paid public film screening." },
+  { year: "1902", layout: "cross", title: "Movie Magic", pages: ["A_Trip_to_the_Moon", "The_Great_Train_Robbery_(1903_film)"], tone: "sepia(.6) grayscale(.4) contrast(1.1)", speed: 480, flick: .2, grain: .18,
+    fact: "Stage magician Georges Méliès invented film tricks, like the rocket landing in the Moon's eye. A year later, The Great Train Robbery showed how cutting between scenes tells a story." },
+  { year: "1920s", layout: "slope2", title: "The Silent Era", pages: ["Nosferatu", "The_Kid_(1921_film)", "Metropolis_(1927_film)", "The_General_(1926_film)"], tone: "grayscale(1) contrast(1.15)", speed: 520, flick: .16, grain: .15,
+    fact: "Films had no recorded sound. Live musicians played in the theatre and title cards showed the words. Cameras were cranked by hand at about 16 to 20 frames a second." },
+  { year: "1927", layout: "x", title: "The Talkies", pages: ["The_Jazz_Singer", "Steamboat_Willie"], tone: "grayscale(1) contrast(1.1)", speed: 580, flick: .12, grain: .12,
+    fact: "The Jazz Singer was the first feature film with synchronised talking and singing. Sound fixed film at a steady 24 frames a second, the speed still used today." },
+  { year: "1939", layout: "fan2", title: "Technicolor", pages: ["The_Wizard_of_Oz_(1939_film)", "Gone_with_the_Wind_(film)"], tone: "saturate(1.4) contrast(1.05)", speed: 620, flick: .08, grain: .09,
+    fact: "Three-strip Technicolor brought rich colour. In The Wizard of Oz, Dorothy steps out of a sepia Kansas into a full-colour Oz." },
+  { year: "1953", layout: "wide", title: "Widescreen", pages: ["The_Robe_(film)"], tone: "saturate(1.2)", speed: 680, flick: .05, grain: .07,
+    fact: "Afraid of television, studios went wide. The Robe was the first film released in CinemaScope, a picture more than twice as wide as it is tall." },
+  { year: "1995", layout: "star", title: "Made by Computer", pages: ["Toy_Story"], tone: "none", speed: 760, flick: 0, grain: .03,
+    fact: "Toy Story was the first feature film made entirely by computer. But cinemas only had film projectors, so every frame was printed onto 35 mm film. The last era of the reel." },
+  { year: "2002", scene: "digital", hold: 7000, title: "Shot on Digital", pages: ["Star_Wars:_Episode_II_–_Attack_of_the_Clones"], tone: "none", speed: 0, flick: 0, grain: .02,
+    fact: "Star Wars: Episode II was shot on a digital camera that recorded high-definition video, with no film at all. The director watched every shot live on a monitor, instead of waiting a day for film to come back from the lab." },
+  { year: "2008", scene: "imax", hold: 10500, title: "The IMAX Camera", pages: ["The_Dark_Knight", "Interstellar_(film)", "Oppenheimer_(film)"], tone: "none", speed: 0, flick: 0, grain: .03,
+    fact: "The IMAX camera runs 70 mm film sideways, giving a frame about ten times bigger than 35 mm. It is huge and so loud that dialogue is often re-recorded later, and a full reel lasts about three minutes. The Dark Knight shot its biggest scenes with it." },
+  { year: "2009", scene: "stereo", hold: 8000, title: "3D and Motion Capture", pages: ["Avatar_(2009_film)"], tone: "none", speed: 0, flick: 0, grain: .02,
+    fact: "Avatar was filmed in 3D with two cameras at right angles around a half-mirror, one for each eye. Actors in suits covered in markers were tracked by dozens of cameras, and a \"virtual camera\" showed the director their characters inside Pandora, live, as he filmed." },
+  { year: "2019", scene: "volume", hold: 7000, title: "The Volume", pages: ["The_Mandalorian_season_1"], tone: "none", speed: 0, flick: 0, grain: .02,
+    fact: "The Mandalorian was filmed inside a giant curved wall of LED screens showing a 3D world from a video game engine. When the camera moves, the world on the wall shifts to match, so the actors can see where they are." },
+  { year: "2025", scene: "phones", hold: 9000, title: "Shot on a Phone", pages: ["28_Years_Later"], tone: "none", speed: 0, flick: 0, grain: .02,
+    fact: "Danny Boyle filmed 28 Years Later with iPhone 15 Pro Max phones as the main camera, in custom cages. For action, a rig held up to 20 of them in an arc, all recording at once, so one moment could be seen from every angle: a \"poor man's bullet time\"." },
+];
+
+// Strip layouts, one per film era: [centre x %, centre y %, angle, runs backwards, speed multiplier], null = strip hidden.
+const layouts = {
+  sketch:  [[8, 50, -76, 1, 1], [27, 50, -78, 0, .8], [49, 50, -71, 1, 1.2], [50, 47, 2, 0, 1], [53, 25, 14, 1, .9]], // the paint drawing
+  slope:   [[50, 12, -18, 0, 1], [50, 36, -18, 1, .7], [50, 60, -18, 0, 1.3], [50, 84, -18, 1, .9], null],
+  slope2:  [[50, 14, 16, 1, 1.1], [50, 38, 16, 0, .8], [50, 62, 16, 1, 1.25], [50, 86, 16, 0, .9], null],
+  curtain: [[12, 50, 84, 0, 1], [34, 50, -88, 1, 1.2], [56, 50, 86, 0, .8], [78, 50, -84, 1, 1.1], null],
+  fan:     [[88, 82, 8, 1, 1], [88, 82, 24, 0, 1.15], [88, 82, 40, 1, .85], [88, 82, 58, 0, 1.25], [88, 82, 76, 1, .95]], // rays from the projector
+  fan2:    [[88, 82, 12, 0, 1.1], [88, 82, 30, 1, .9], [88, 82, 50, 0, 1.2], [88, 82, 70, 1, 1], null],
+  cross:   [[50, 50, -32, 0, 1], [50, 50, 32, 1, 1.1], [50, 82, -4, 0, .8], [50, 18, 4, 1, .9], null],
+  x:       [[50, 50, -55, 0, 1.1], [50, 50, 55, 1, .9], [18, 50, 90, 0, 1.2], [82, 50, -90, 1, .8], null],
+  wide:    [[50, 10, 3, 0, 1], [50, 30, -2, 1, .8], [50, 50, 2, 0, 1.2], [50, 70, -3, 1, .9], [50, 90, 1, 0, 1.1]],
+  star:    [[50, 45, 0, 0, 1], [50, 45, 60, 1, 1.1], [50, 45, -60, 0, .9], [50, 45, 90, 1, 1.2], [50, 45, 30, 0, .8]],
+};
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+// Strips use small thumbnails; the modern scenes fill the screen, so they ask for the full-size picture.
+const picture = (page, big) => fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(page)}`).then(r => r.json())
+  .then(m => big && /\.(jpe?g|png)(\?|$)/i.test(m.originalimage?.source) ? m.originalimage.source : m.thumbnail?.source).catch(() => null);
+eras.forEach(e => e.images = Promise.all(e.pages.map(p => picture(p, !!e.scene))).then(list => list.filter(Boolean))); // load during the countdown
+
+// Five strips, long enough to cross the screen from a corner. Each holds two identical runs of frames so it loops without a jump.
+const frameW = 200, perRun = Math.ceil(2 * Math.hypot(innerWidth, innerHeight) / frameW) + 1;
+const strips = Array.from({ length: 5 }, (_, s) => {
+  const strip = stage.appendChild(document.createElement("div"));
+  strip.className = "strip off";
+  Object.assign(strip.style, { width: perRun * frameW + "px", rotate: "0deg" });
+  strip.style.setProperty("--sway", 7 + s * 1.7 + "s");
+  const reel = strip.appendChild(document.createElement("div"));
+  reel.className = "reel";
+  for (let i = 0; i < perRun * 2; i++) reel.appendChild(document.createElement("img")).alt = "";
+  return strip;
+});
+timeline.innerHTML = eras.map(e => `<span>${e.year}</span>`).join("");
+
+// ---- the modern scenes. Each one starts itself and returns a function that stops it. ----
+const scenes = {
+  digital(el, images, fromFilm) { // the monitor: first what the camera was filming (the film falling), then pictures resolving out of pixels
+    const canvas = el.querySelector("canvas"), ctx = canvas.getContext("2d"), tc = el.querySelector(".tc");
+    const small = document.createElement("canvas"), sctx = small.getContext("2d");
+    const pics = images.map(src => Object.assign(new Image(), { src }));
+    const sizes = [5, 10, 20, 40, 80, 160, 1280];
+    let n = 0, step = 0, raf = 0;
+    const film = fromFilm && lastFilm ? Object.assign(new Image(), { src: lastFilm }) : null, t0 = performance.now();
+    const rnd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+    const scraps = Array.from({ length: 13 }, (_, i) => { // ragged charred pieces of the burnt film, what the camera saw fall
+      const r = 34 + rnd(i, 1) * 70, n = 6 + Math.floor(rnd(i, 2) * 4);
+      return { x: 80 + rnd(i, 3) * 1120, r, pts: Array.from({ length: n }, (_, j) => { const a = j / n * 6.283 + rnd(i, j + 9) * .5; const d = r * (.55 + rnd(i, j + 30) * .5); return [Math.cos(a) * d, Math.sin(a) * d]; }),
+        spin: (rnd(i, 4) - .5) * 4, delay: rnd(i, 5) * 2.4, period: 2.2 + rnd(i, 6) * 1.4, sx: rnd(i, 7) * .6, sy: rnd(i, 8) * .6, burnt: rnd(i, 10) };
+    });
+    const ash = Array.from({ length: 220 }, (_, i) => ({ x: rnd(i, 11) * 1280, v: 60 + rnd(i, 12) * 120, o: rnd(i, 13) * 720, s: 1 + rnd(i, 14) * 3, w: rnd(i, 15) * 6.28, hot: rnd(i, 16) < .18 }));
+    const fall = now => { // charred scraps of the old film and its ash drifting down past the lens
+      const t = (now - t0) / 1000;
+      ctx.fillStyle = "#07080a";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      for (const a of ash) {
+        const y = (a.o + t * a.v) % 760 - 20, x = a.x + Math.sin(t * 1.3 + a.w) * 14;
+        ctx.fillStyle = a.hot && t < 4 ? `rgba(255,${120 + (a.s * 30 | 0)},40,${.9 - t * .2})` : "#8a8580";
+        ctx.fillRect(x, y, a.s, a.s * .7);
+      }
+      for (const sc of scraps) {
+        const p = ((t + sc.delay) % sc.period) / sc.period, y = -140 + p * p * 1000, x = sc.x + Math.sin(t * 1.1 + sc.delay) * 30;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(t * sc.spin);
+        ctx.scale(1, .55 + .45 * Math.cos(t * 2 + sc.delay)); // tumbling, seen edge on now and then
+        ctx.beginPath();
+        sc.pts.forEach(([px, py], j) => j ? ctx.lineTo(px, py) : ctx.moveTo(px, py));
+        ctx.closePath();
+        ctx.save();
+        ctx.clip();
+        ctx.fillStyle = "#2a1a10";
+        ctx.fillRect(-sc.r, -sc.r, sc.r * 2, sc.r * 2);
+        if (film?.naturalWidth && sc.burnt > .35) {
+          ctx.globalAlpha = .75;
+          ctx.drawImage(film, film.naturalWidth * sc.sx, film.naturalHeight * sc.sy, film.naturalWidth * .4, film.naturalHeight * .4, -sc.r, -sc.r, sc.r * 2, sc.r * 2);
+          ctx.globalAlpha = 1;
+        }
+        const g = ctx.createRadialGradient(0, 0, sc.r * .2, 0, 0, sc.r);
+        g.addColorStop(0, "rgba(40,22,10,0)"); g.addColorStop(.6, "rgba(30,16,8,.75)"); g.addColorStop(1, "#050302");
+        ctx.fillStyle = g;
+        ctx.fillRect(-sc.r, -sc.r, sc.r * 2, sc.r * 2);
+        ctx.restore();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = `rgba(255,${110 + (sc.burnt * 80 | 0)},40,${Math.max(0, .85 - t * .12)})`; // glowing edge, cooling
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (now - t0 < 8200) raf = requestAnimationFrame(fall);
+    };
+    if (film) raf = requestAnimationFrame(fall);
+    const draw = () => {
+      if (film && performance.now() - t0 < 8200) return;
+      const img = pics[n % pics.length];
+      if (!img?.naturalWidth) return;
+      const w = sizes[Math.min(step, sizes.length - 1)], h = Math.max(1, Math.round(w * 9 / 16));
+      const k = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+      Object.assign(small, { width: w, height: h });
+      sctx.drawImage(img, (w - img.naturalWidth * k) / 2, (h - img.naturalHeight * k) / 2, img.naturalWidth * k, img.naturalHeight * k);
+      ctx.imageSmoothingEnabled = step >= sizes.length - 1;
+      ctx.drawImage(small, 0, 0, canvas.width, canvas.height);
+      if (++step > sizes.length + 12) { step = 0; n++; }
+    };
+    const start = performance.now(), pad = v => String(v).padStart(2, "0");
+    const timers = [setInterval(draw, 130), setInterval(() => { // timecode hours:minutes:seconds:frames at 24 fps
+      const f = Math.floor((performance.now() - start) * .024);
+      tc.textContent = `01:${pad(Math.floor(f / 1440) % 60)}:${pad(Math.floor(f / 24) % 60)}:${pad(f % 24)}`;
+    }, 42)];
+    return () => { timers.forEach(clearInterval); cancelAnimationFrame(raf); };
+  },
+  imax(el, images) { // phase 1: the two frames at true size, centre screen. Phase 2: they shrink top-left and the camera appears.
+    const run = el.querySelector(".run70"), cmp = el.querySelector(".cmp");
+    const set = [...images, ...images];
+    run.innerHTML = [...set, ...set].map(src => `<img src="${src}" alt="">`).join("");
+    cmp.querySelectorAll("img").forEach(img => img.src = images[0] || "");
+    el.classList.remove("grow", "tile", "docked");
+    cmp.style.transform = "";
+    caption.classList.add("later");
+    const dock = () => {
+      const vw = innerWidth / 100, vh = innerHeight / 100, box = cmp.getBoundingClientRect();
+      const rig = el.querySelector(".rig").getBoundingClientRect(), capTop = caption.getBoundingClientRect().top;
+      const top = 9 * vh, left = 5 * vw;
+      let wt = Math.min(40 * vw, (capTop - top - 9 * vh) / .693);
+      if (top + wt * .693 + 6 * vh > rig.top) wt = Math.min(wt, rig.left - left - 3 * vw);
+      cmp.style.transform = `translate(${left - box.left}px, ${top - box.top}px) scale(${wt / box.width})`;
+      el.classList.add("docked");
+      caption.classList.remove("later");
+    };
+    const timers = [setTimeout(() => el.classList.add("grow"), 900), setTimeout(() => el.classList.add("tile"), 2900), setTimeout(dock, 5600)];
+    return () => { timers.forEach(clearTimeout); caption.classList.remove("later"); };
+  },
+  stereo(el, images) { // the 3D rig and the motion-capture stage
+    el.querySelector("svg").innerHTML = mocap(images[0]);
+  },
+  volume(el, images) { // fifteen LED panels on a 240 degree curve, together showing one world
+    el.querySelector(".ring").innerHTML = Array.from({ length: 15 }, (_, i) =>
+      `<div class="led" style="transform: translate(-50%, -50%) rotateY(${(7 - i) * 16}deg) translateZ(-32vw);
+         background-image: url('${images[0]}'); background-position: calc(-9vw * ${i}) center"></div>`).join("");
+  },
+  phones(el, images) { // 20 phones in an arc record one moment; then the moment freezes and the view orbits from phone to phone
+    const svg = el.querySelector("svg");
+    svg.innerHTML = phoneRig(images[0]);
+    svg.unpauseAnimations();
+    const spinner = svg.querySelector(".spinner"), bg = svg.querySelector(".vbg"), label = svg.querySelector(".vlabel"), phones = [...svg.querySelectorAll(".ph")];
+    let timer = 0, raf = 0;
+    const pick = k => phones.forEach((p, j) => p.classList.toggle("on", j === k));
+    const live = () => {
+      svg.unpauseAnimations();
+      spinner.setAttribute("transform", "");
+      bg.setAttribute("transform", "");
+      label.textContent = "LIVE: PHONE 10 OF 20";
+      pick(9);
+      timer = setTimeout(snap, 2400);
+    };
+    const snap = () => {
+      svg.pauseAnimations();
+      svg.classList.remove("snap");
+      void svg.getBoundingClientRect();
+      svg.classList.add("snap");
+      const t0 = performance.now();
+      const orbit = now => {
+        const p = Math.min(1, (now - t0) / 2600), e = p < .5 ? 2 * p * p : 1 - 2 * (1 - p) * (1 - p);
+        const th = (-80 + 160 * e) * Math.PI / 180, k = Math.round((th * 180 / Math.PI + 80) / 160 * 19);
+        spinner.setAttribute("transform", `translate(210 0) scale(${Math.cos(th).toFixed(3)} 1) translate(-210 0)`);
+        bg.setAttribute("transform", `translate(${(-th * 60).toFixed(1)} 0)`);
+        label.textContent = `BULLET TIME: PHONE ${String(k + 1).padStart(2, "0")} OF 20`;
+        pick(k);
+        if (p < 1) raf = requestAnimationFrame(orbit);
+        else timer = setTimeout(live, 500);
+      };
+      raf = requestAnimationFrame(orbit);
+    };
+    live();
+    return () => { clearTimeout(timer); cancelAnimationFrame(raf); svg.unpauseAnimations(); };
+  },
+};
+
+// A walking (or running) figure in SVG: hip at 0,0, facing right, feet at y = thigh + shin. Every copy with the same
+// dur moves in step, so the character on the monitor copies the actor on the stage.
+function walker(o) {
+  const { thigh, shin, torso, neck, arm, fore, w, color, dur, swing = 24, knee = 42, armSwing = 22, lean = 0, markers, stripes, head = () => "", tail = "" } = o;
+  const dot = (x, y) => markers ? `<circle cx="${x}" cy="${y}" r="${(w * .36).toFixed(1)}" fill="#fff" stroke="none"/>` : "";
+  const stripe = len => stripes ? `<path d="M${-w * .5} ${len * .3}h${w} M${-w * .5} ${len * .55}h${w * .8} M${-w * .5} ${len * .8}h${w}" stroke="${stripes}" stroke-width="${(w * .24).toFixed(1)}"/>` : "";
+  const rot = (values, keyTimes) => `<animateTransform attributeName="transform" type="rotate" values="${values}"${keyTimes ? ` keyTimes="${keyTimes}"` : ""} dur="${dur}s" repeatCount="indefinite"/>`;
+  const leg = s => `<g${s < 0 ? ' opacity=".78"' : ""}>${rot(`${-s * swing};${s * swing};${-s * swing}`)}
+    <line x1="0" y1="0" x2="0" y2="${thigh}"/>${stripe(thigh)}${dot(0, thigh * .5)}
+    <g transform="translate(0 ${thigh})"><g>${s > 0 ? rot(`0;0;${knee};0`, "0;.5;.75;1") : rot(`0;${knee};0;0`, "0;.25;.5;1")}
+      <line x1="0" y1="0" x2="0" y2="${shin}"/>${stripe(shin)}${dot(0, 0)}${dot(0, shin)}<line x1="0" y1="${shin}" x2="${w * 1.3}" y2="${shin}"/></g></g></g>`;
+  const armG = s => `<g transform="translate(0 ${-torso})"${s < 0 ? ' opacity=".78"' : ""}><g>${rot(`${s * armSwing};${-s * armSwing};${s * armSwing}`)}
+    <line x1="0" y1="0" x2="0" y2="${arm}"/>${stripe(arm)}${dot(0, arm * .5)}
+    <g transform="translate(0 ${arm}) rotate(-24)"><line x1="0" y1="0" x2="0" y2="${fore}"/>${stripe(fore)}${dot(0, fore)}</g></g></g>`;
+  const bob = `<animateTransform attributeName="transform" type="translate" values="0 0;0 -3;0 0;0 -3;0 0" dur="${dur}s" repeatCount="indefinite"/>`;
+  return `<g stroke="${color}" stroke-width="${w}" stroke-linecap="round" fill="${color}"><g>${bob}
+    ${leg(-1)}${tail}<g transform="rotate(${lean})">${armG(-1)}
+    <line x1="0" y1="0" x2="0" y2="${-torso}" stroke-width="${w * 1.5}"/>${stripe(-torso)}${dot(0, -torso * .5)}${dot(0, -torso)}
+    <line x1="0" y1="${-torso}" x2="0" y2="${-torso - neck}"/>${head(0, -torso - neck)}${armG(1)}</g>${leg(1)}${dot(0, 0)}</g></g>`;
+}
+// A cinema camera, lens pointing along +x with its front at x 63, centred on (x, y).
+function cineCam(x, y, angle, flip = 1) {
+  return `<g transform="translate(${x} ${y}) rotate(${angle}) scale(1 ${flip})">
+    <rect x="-62" y="-27" width="92" height="54" rx="6" fill="#2a2e34" stroke="#5a6068" stroke-width="2.5"/>
+    <circle cx="-34" cy="-36" r="17" fill="#1d2025" stroke="#5a6068" stroke-width="2.5"/><circle cx="-34" cy="-36" r="5" fill="#5a6068"/>
+    <rect x="-52" y="-14" width="34" height="18" rx="2" fill="#0e1712" stroke="#3a4a40"/><circle cx="18" cy="-17" r="4" fill="#ff3b30"/>
+    <rect x="30" y="-16" width="26" height="32" rx="3" fill="#1a1c20" stroke="#4a4f58" stroke-width="2"/>
+    <rect x="54" y="-19" width="9" height="38" rx="2" fill="#111" stroke="#4a4f58" stroke-width="2"/>
+    <path d="M36 -16 V16 M44 -16 V16" stroke="#3a3d44" stroke-width="3"/></g>`;
+}
+// A motion-capture camera: a small box whose lens is ringed with red LEDs.
+function mocapCam(x, y, s = 1) {
+  const leds = Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4; return `<circle cx="${(Math.cos(a) * 11).toFixed(1)}" cy="${(Math.sin(a) * 11).toFixed(1)}" r="2.2" fill="#ff3b30"/>`; }).join("");
+  return `<g transform="translate(${x} ${y}) scale(${s})">
+    <rect x="-19" y="-15" width="38" height="30" rx="4" fill="#1d2026" stroke="#4a4f58" stroke-width="1.5"/>
+    <circle class="glow" r="15" fill="#ff3b30" opacity=".28"/>${leds}<circle r="7" fill="#0b0c0e" stroke="#555" stroke-width="1.5"/><circle cx="-2" cy="-2" r="2" fill="#fff" opacity=".5"/></g>`;
+}
+function mocap(still) {
+  const dur = 1.3;
+  const actor = walker({ thigh: 46, shin: 46, torso: 64, neck: 8, arm: 38, fore: 34, w: 11, color: "#23272e", dur, markers: true,
+    head: (x, y) => `<circle cx="${x + 2}" cy="${y - 14}" r="14" stroke="none"/><circle cx="${x - 4}" cy="${y - 27}" r="3.4" fill="#fff" stroke="none"/>
+      <path d="M${x - 6} ${y - 26} Q${x + 30} ${y - 34} ${x + 30} ${y - 12}" fill="none" stroke="#6a707a" stroke-width="3"/>
+      <rect x="${x + 25}" y="${y - 13}" width="10" height="8" rx="1.5" fill="#111" stroke="#9aa1ab" stroke-width="1.5"/>` });
+  const navi = walker({ thigh: 54, shin: 54, torso: 56, neck: 18, arm: 44, fore: 42, w: 8, color: "#3d8fd8", stripes: "#1c4f8f", dur,
+    head: (x, y) => `<path d="M${x - 6} ${y - 6} Q${x - 30} ${y - 26} ${x - 26} ${y - 60} Q${x - 14} ${y - 40} ${x - 4} ${y - 20} Z" stroke="none"/>
+      <ellipse cx="${x + 2}" cy="${y - 16}" rx="11" ry="16" transform="rotate(14 ${x + 2} ${y - 16})" stroke="none"/>
+      <path d="M${x - 4} ${y - 26} Q${x - 30} ${y - 10} ${x - 22} ${y + 40}" fill="none" stroke="#162b4a" stroke-width="4"/>
+      <path d="M${x - 6} ${y - 24} l7 -4 M${x - 4} ${y - 16} l8 -3" stroke="#1c4f8f" stroke-width="1.8"/>
+      <circle cx="${x + 8}" cy="${y - 20}" r="2.6" fill="#ffd84a" stroke="none"/>`,
+    tail: `<g><animateTransform attributeName="transform" type="rotate" values="-7;7;-7" dur="${dur}s" repeatCount="indefinite"/>
+      <path d="M0 2 C-36 12 -60 44 -104 36 C-124 32 -132 18 -138 8" fill="none" stroke-width="5"/></g>` });
+  const lines = (x, y, c) => [400, 440, 480].map(ty => `<line class="track" x1="${x}" y1="${y}" x2="820" y2="${ty}" stroke="${c}"/>`).join("");
+  const cams = [[690, 152], [760, 152], [880, 152], [950, 152]], poles = [[668, 330], [978, 330]];
+  const grid = Array.from({ length: 8 }, (_, i) => `<line x1="${690 + i * 40}" y1="470" x2="${650 + i * 50}" y2="600"/>`).join("")
+    + [495, 525, 560].map(y => `<line x1="${680 - (y - 470) * .3}" y1="${y}" x2="${975 + (y - 470) * .19}" y2="${y}"/>`).join("");
+  const truss = Array.from({ length: 17 }, (_, i) => `${i ? "L" : "M"}${650 + i * 21.5} ${i % 2 ? 132 : 118}`).join(" ");
+  return `<defs><clipPath id="vcam"><rect x="30" y="22" width="420" height="236"/></clipPath></defs>
+    <path d="M680 470 H975 L1000 600 H640 Z" fill="#0d1218"/><g stroke="#24384a" stroke-width="1">${grid}</g>
+    <path d="M650 118 H995 M650 132 H995" stroke="#3a3f48" stroke-width="4"/><path d="${truss}" fill="none" stroke="#3a3f48" stroke-width="2"/>
+    ${poles.map(([x, y]) => `<path d="M${x} ${y + 14} V485 M${x - 16} 485 h32" stroke="#3a3f48" stroke-width="4"/>`).join("")}
+    <g stroke-width="1.1" opacity=".5">${[...cams, ...poles].map(([x, y]) => lines(x, y, "#ff3b30")).join("")}</g>
+    ${cams.map(([x, y]) => `<path d="M${x} 132 V${y - 14}" stroke="#3a3f48" stroke-width="3"/>${mocapCam(x, y)}`).join("")}
+    ${poles.map(([x, y]) => mocapCam(x, y)).join("")}
+    <g transform="translate(820 453)">${actor}</g>
+    <text x="820" y="592" text-anchor="middle" font-size="12" font-family="ui-monospace, monospace" letter-spacing="3" fill="#ffffff88">MOTION CAPTURE STAGE</text>
+    <g fill="none" stroke-width="2" stroke-dasharray="6 6" opacity=".7"><path class="track" d="M620 250 L820 410" stroke="#33e0ff"/><path class="track" d="M620 260 L820 430" stroke="#ff3b30"/></g>
+    <g transform="translate(565 255) scale(.6)">
+      <path d="M-20 100 L-110 335 M20 100 L110 335 M0 100 L0 345" stroke="#3b3f45" stroke-width="9" stroke-linecap="round"/>
+      <path d="M-62 230 L62 230 M0 230 V250" stroke="#2e3136" stroke-width="5"/>
+      <path d="M-26 92 L-140 150" stroke="#4a4f58" stroke-width="8" stroke-linecap="round"/>
+      <rect x="-34" y="74" width="68" height="30" rx="6" fill="#24272c" stroke="#4a4f58" stroke-width="2"/>
+      <rect x="-180" y="56" width="280" height="18" rx="4" fill="#2a2d31" stroke="#4a4f58" stroke-width="2"/>
+      <path d="M-111 27 V56" stroke="#3a3d44" stroke-width="10"/>
+      <path d="M-48 -48 L-36 -62 L62 -62 L48 -48 Z" fill="#2a2e34" stroke="#5a6068" stroke-width="2"/>
+      <path d="M48 -48 L62 -62 L62 34 L48 48 Z" fill="#17191d" stroke="#5a6068" stroke-width="2"/>
+      <rect x="-48" y="-48" width="96" height="96" fill="#1d2026" stroke="#5a6068" stroke-width="2.5"/>
+      <line x1="-40" y1="-40" x2="40" y2="40" stroke="#9fe8ff" stroke-width="4" opacity=".8"/>
+      <path d="M48 -40 L92 -56 V56 L48 40 Z" fill="#111317" stroke="#4a4f58" stroke-width="2"/>
+      <path d="M92 -4 H0 L-48 -4 M92 4 H6 V-48" fill="none" stroke-width="3" opacity=".8" stroke-dasharray="7 5"/>
+      <path d="M92 -3 H-48" stroke="#33e0ff" stroke-width="3" stroke-dasharray="7 5"/><path d="M92 3 H3 V-48" fill="none" stroke="#ff3b30" stroke-width="3" stroke-dasharray="7 5"/>
+      ${cineCam(-111, 0, 0)}${cineCam(0, -111, 90, -1)}
+    </g>
+    <text x="560" y="494" text-anchor="middle" font-size="11" font-family="ui-monospace, monospace" letter-spacing="2" fill="#ffffffaa">3D RIG: TWO CAMERAS, ONE PER EYE</text>
+    <rect x="22" y="14" width="436" height="252" rx="7" fill="#111" stroke="#2c3035" stroke-width="6"/>
+    <g clip-path="url(#vcam)">
+      <image href="${still || ""}" x="30" y="22" width="420" height="236" preserveAspectRatio="xMidYMid slice" opacity=".45"/>
+      <rect x="30" y="22" width="420" height="236" fill="#06303a" opacity=".45"/>
+      <path d="M30 246 H450" stroke="#7fd8c0" stroke-width="1.5" opacity=".6"/>
+      <g stroke="#ffffff99" stroke-width="1" stroke-dasharray="4 5"><path d="M150 57 H430"/><path d="M330 134 H430"/></g>
+      <g font-size="11" font-family="ui-monospace, monospace" fill="#ffffffcc"><text x="432" y="53" text-anchor="end">3 M</text><text x="432" y="130" text-anchor="end">1.8 M</text></g>
+      <g transform="translate(240 150) scale(.89)">${navi}</g>
+      <g fill="#a8b0ba" stroke="#a8b0ba" stroke-linecap="round" opacity=".8"><circle cx="370" cy="144" r="9" stroke="none"/>
+        <path d="M370 156 V198 M370 198 L363 246 M370 198 L377 246 M370 160 L360 196 M370 160 L380 196" stroke-width="7"/></g>
+      <text x="370" y="257" text-anchor="middle" font-size="9" font-family="ui-monospace, monospace" fill="#ffffffaa">HUMAN</text>
+    </g>
+    <text x="42" y="44" font-size="12" font-family="ui-monospace, monospace" letter-spacing="2" fill="#fff">VIRTUAL CAMERA</text>
+    <text x="440" y="44" text-anchor="end" font-size="12" font-family="ui-monospace, monospace" fill="#ff3b30">&#9679; LIVE</text>`;
+}
+
+// 2025: an arc of 20 phones behind a running actor, a camera operator with a caged phone, and the monitor.
+function phoneRig(still) {
+  const runner = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})">${walker({ thigh: 46, shin: 48, torso: 60, neck: 8, arm: 36, fore: 34, w: 11,
+    color: "#2a2f38", dur: .7, swing: 38, knee: 80, armSwing: 46, lean: 12, head: (hx, hy) => `<circle cx="${hx + 3}" cy="${hy - 13}" r="13" stroke="none"/>` })}</g>`;
+  const phones = Array.from({ length: 20 }, (_, i) => {
+    const a = Math.PI + (i + .5) / 20 * Math.PI, x = 640 + 280 * Math.cos(a), y = 300 + 92 * Math.sin(a), s = 1.15 + .35 * Math.sin(a);
+    return `<path d="M${x.toFixed(1)} ${(y + 12 * s).toFixed(1)} V${(y + 150 * s + 40).toFixed(1)}" stroke="#2a2e35" stroke-width="${(3 * s).toFixed(1)}"/>
+      <g class="ph" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s.toFixed(2)})">
+        <rect x="-22" y="-13" width="44" height="26" rx="4" fill="#0c0d10" stroke="#5a6068" stroke-width="1.5"/>
+        <rect x="-18" y="-10" width="16" height="16" rx="3" fill="#1c1f24"/><circle cx="-14" cy="-6" r="3" fill="#000" stroke="#777"/><circle cx="-6" cy="-6" r="3" fill="#000" stroke="#777"/><circle cx="-10" cy="2" r="3" fill="#000" stroke="#777"/>
+        <circle class="rec" cx="16" cy="-7" r="2" fill="#ff3b30"/><circle class="fire" cx="-10" cy="-2" r="11" fill="#fff"/>
+        <rect class="sel" x="-26" y="-17" width="52" height="34" rx="6" fill="none" stroke="#ffd84a" stroke-width="2.5"/></g>`;
+  }).join("");
+  const sky = Array.from({ length: 16 }, (_, i) => { const h = 50 + ((i * 37) % 7) * 18, x = 410 + i * 37; return `<rect x="${x}" y="${230 - h}" width="34" height="${h}"/>`; }).join("");
+  return `<defs><clipPath id="pmon"><rect x="38" y="34" width="344" height="186"/></clipPath></defs>
+    <g fill="#10141b">${sky}</g>
+    <path d="M0 400 H1000 V600 H0 Z" fill="#0b0c0f"/><g stroke="#1c2027" stroke-width="1.5"><path d="M600 400 L300 600 M600 400 L900 600 M600 400 L600 600 M0 470 H1000 M0 530 H1000"/></g>
+    ${phones}
+    ${runner(600, 380, 1)}
+    <g fill="#060709">
+      <circle cx="900" cy="400" r="34"/><path d="M830 600 Q840 450 900 440 Q960 450 975 600 Z"/>
+      <path d="M850 470 L800 420 M935 470 L842 420" stroke="#060709" stroke-width="22" stroke-linecap="round"/>
+      <rect x="770" y="388" width="96" height="58" rx="6" fill="none" stroke="#3a3f48" stroke-width="6"/>
+      <rect x="784" y="400" width="68" height="36" rx="5" fill="#0c0d10" stroke="#5a6068" stroke-width="1.5"/>
+      <path d="M770 404 h-14 v26 h14 M866 404 h14 v26 h-14" fill="none" stroke="#3a3f48" stroke-width="6"/>
+      <circle cx="800" cy="412" r="4" fill="#000" stroke="#777"/><circle cx="812" cy="412" r="4" fill="#000" stroke="#777"/><circle cx="806" cy="423" r="4" fill="#000" stroke="#777"/>
+    </g>
+    <text x="600" y="565" text-anchor="middle" font-size="13" font-family="ui-monospace, monospace" letter-spacing="3" fill="#ffffff99">20 PHONES, ALL RECORDING AT ONCE</text>
+    <rect x="30" y="26" width="360" height="202" rx="7" fill="#111" stroke="#2c3035" stroke-width="6"/>
+    <g clip-path="url(#pmon)">
+      <g class="vbg"><image href="${still || ""}" x="-40" y="34" width="500" height="186" preserveAspectRatio="xMidYMid slice" opacity=".55"/></g>
+      <rect x="38" y="34" width="344" height="186" fill="#000" opacity=".25"/>
+      <g class="spinner">${runner(210, 132, .9)}</g>
+    </g>
+    <text class="vlabel" x="48" y="54" font-size="12" font-family="ui-monospace, monospace" letter-spacing="1.5" fill="#fff"></text>
+    <text x="372" y="54" text-anchor="end" font-size="12" font-family="ui-monospace, monospace" fill="#ff3b30">&#9679; REC</text>`;
+}
+
+let current = null, stopScene = () => {}, lastFilm = "";
+const setMachine = name => {
+  document.querySelectorAll(".machine").forEach(m => m.classList.toggle("on", m.id === name));
+  beam.classList.toggle("on", name === "projector");
+};
+function resetStrips() {
+  Object.assign(stage.style, { transition: "", transform: "" });
+  strips.forEach(st => {
+    st.style.transition = st.style.opacity = "";
+    st.style.removeProperty("--drop");
+  });
+}
+// Where a strip's centre line leaves the screen, in the strip's own pixels (from its left end).
+function edges(st) {
+  const cx = parseFloat(st.style.left) / 100 * innerWidth, cy = parseFloat(st.style.top) / 100 * innerHeight;
+  const a = parseFloat(st.style.rotate) * Math.PI / 180, dx = Math.cos(a), dy = Math.sin(a);
+  const exit = sign => Math.min(...[[sign * dx, cx, innerWidth], [sign * dy, cy, innerHeight]]
+    .map(([d, c, max]) => d > 1e-6 ? (max - c) / d : d < -1e-6 ? -c / d : Infinity));
+  const half = st.offsetWidth / 2;
+  return [half - exit(-1), half + exit(1)];
+}
+
+// Smooth random noise in 0..1, for uneven burn fronts and char.
+const hash = (i, j, s) => { let h = (i * 374761393 + j * 668265263 + s * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const vnoise = (x, y, s) => {
+  const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  const a = hash(i, j, s), b = hash(i + 1, j, s), c = hash(i, j + 1, s), d = hash(i + 1, j + 1, s);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+};
+const noise = (x, y, s) => vnoise(x / 46, y / 46, s) * .62 + vnoise(x / 13, y / 13, s + 7) * .38;
+
+// The film burns: each visible strip is copied onto one canvas, cut into 4 px cells, and every cell gets a time to catch
+// fire (the fire spreads in from the screen edges and from holes that bubble open). Cells scorch brown, then black,
+// glow orange at the edge, open up and drop ash. The pieces curl and crumple as they burn; what is left falls.
+// Only small images are rewritten per frame and drawn scaled up, so it stays cheap.
+function burnFilm(live) {
+  const dpr = Math.min(devicePixelRatio || 1, 1.5), canvas = stage.appendChild(document.createElement("canvas"));
+  canvas.id = "burn";
+  canvas.width = innerWidth * dpr;
+  canvas.height = innerHeight * dpr;
+  const ctx = canvas.getContext("2d");
+  const S = 4, FH = 190, CH = Math.ceil(FH / S), C = 96, rnd = (a, b) => a + Math.random() * (b - a);
+  const layer = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+  const pieces = live.map((st, si) => {
+    const SW = st.offsetWidth, cut = edges(st), x0 = Math.max(0, Math.floor(cut[0]) - 8), L = Math.min(SW, Math.ceil(cut[1]) + 8) - x0;
+    const reel = st.firstChild, off = new DOMMatrix(getComputedStyle(reel).transform).m41, img = reel.querySelector("img");
+    // the film as it looks right now
+    const film = layer(L, FH), f = film.getContext("2d");
+    f.fillStyle = "#15120d"; f.fillRect(0, 0, L, FH);
+    f.fillStyle = "#d9d0bb";
+    for (let x = (((off - x0) % 25) + 25) % 25 - 18; x < L; x += 25) { f.fillRect(x, 7, 11, 12); f.fillRect(x, FH - 19, 11, 12); }
+    for (let k = Math.floor((x0 - off) / 200) - 1, X; (X = off + k * 200 - x0) < L; k++) {
+      f.fillStyle = "#0b0906"; f.fillRect(X + 194, 26, 6, 138);
+      if (!img?.naturalWidth) continue;
+      const sc = Math.max(194 / img.naturalWidth, 138 / img.naturalHeight), sw = 194 / sc, sh = 138 / sc;
+      f.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, X, 26, 194, 138);
+    }
+    // when each cell catches fire
+    const cw = Math.ceil(L / S), n = cw * CH, seed = si * 31 + 5;
+    const T = new Float32Array(n), C0 = new Float32Array(n), CD = new Float32Array(n), keep = new Uint8Array(n), state = new Uint8Array(n);
+    const holes = Array.from({ length: Math.max(2, Math.round(L / 340)) }, (_, j, arr) => [(j + rnd(.2, .8)) / Math.max(2, Math.round(L / 340)) * L, rnd(35, 155), rnd(.25, 1.8)]);
+    const left = cut[0] - x0, right = cut[1] - x0, stagger = si * .18;
+    const keepers = Array.from({ length: 2 }, () => [rnd(.15, .85) * L, rnd(50, 140), rnd(26, 46)]);
+    for (let cy = 0; cy < CH; cy++) for (let cx = 0; cx < cw; cx++) {
+      const i = cy * cw + cx, x = cx * S + 2, y = cy * S + 2, nz = noise(x, y, seed);
+      let t = Math.min(Math.abs(x - left), Math.abs(x - right)) / 210;
+      for (const [hx, hy, h0] of holes) t = Math.min(t, h0 + Math.hypot(x - hx, (y - hy) * 1.3) / 150);
+      t = Math.min(t + nz * .9, 3.1 + nz * .4) + stagger;
+      CD[i] = .35 + noise(x + 500, y, seed) * .7;
+      C0[i] = t - CD[i];
+      T[i] = t;
+      for (const [kx, ky, kr] of keepers) if (Math.hypot(x - kx, y - ky) < kr * (.7 + nz * .6)) { keep[i] = 1; T[i] = 99; }
+    }
+    const make = () => { const c = layer(cw, CH); return [c, c.getContext("2d"), new ImageData(cw, CH)]; };
+    const nk = Math.ceil(L / C);
+    return { st, si, x0, L, cw, n, T, C0, CD, keep, state, film, work: layer(L, FH), char: make(), mask: make(), ember: make(),
+      cx: parseFloat(st.style.left) / 100 * innerWidth, cy: parseFloat(st.style.top) / 100 * innerHeight, rot: parseFloat(st.style.rotate) * Math.PI / 180,
+      sway: new DOMMatrix(getComputedStyle(st).transform), SW, nk, burnt: new Uint16Array(nk), total: (C / S) * CH,
+      rk: Array.from({ length: nk }, () => rnd(-1, 1)), rk2: Array.from({ length: nk }, () => rnd(-1, 1)), spawn: [] };
+  });
+  const ash = [], t0 = performance.now();
+  let raf = 0, last = t0, first = true;
+  const frame = now => {
+    const t = (now - t0) / 1000, dt = Math.min(.05, (now - last) / 1000);
+    last = now;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (const p of pieces) {
+      const { cw, n, T, C0, CD, keep, state, burnt } = p, cd = p.char[2].data, md = p.mask[2].data, ed = p.ember[2].data;
+      burnt.fill(0);
+      for (let i = 0; i < n; i++) {
+        const k4 = i * 4;
+        if (state[i] === 2) { burnt[Math.floor((i % cw) * S / C)]++; continue; }
+        const c = Math.min(1, Math.max(0, (t - C0[i]) / CD[i])) * (keep[i] ? .82 : .96);
+        cd[k4] = 120 - 112 * c; cd[k4 + 1] = 66 - 61 * c; cd[k4 + 2] = 22 - 19 * c; cd[k4 + 3] = c * 255;
+        const ti = T[i], b = Math.min(1, Math.max(0, (t - ti) / .24));
+        md[k4 + 3] = (1 - b) * 255;
+        const e = Math.max(0, 1 - Math.abs(t - ti - .08) / .34);
+        ed[k4] = 255; ed[k4 + 1] = 120 + 90 * e; ed[k4 + 2] = 30 + 40 * e; ed[k4 + 3] = e * 230;
+        if (b >= 1) burnt[Math.floor((i % cw) * S / C)]++;
+        if (state[i] === 0 && t > ti + .12) { state[i] = 1; if (ash.length < 1800 && Math.random() < .03) p.spawn.push(i); }
+        if (state[i] === 1 && t > ti + .45) { state[i] = 2; md[k4 + 3] = 0; ed[k4 + 3] = 0; }
+      }
+      for (const [c, g, d] of [p.char, p.mask, p.ember]) g.putImageData(d, 0, 0);
+      const w = p.work.getContext("2d");
+      w.globalCompositeOperation = "copy"; w.drawImage(p.film, 0, 0);
+      w.globalCompositeOperation = "source-atop"; w.drawImage(p.char[0], 0, 0, cw * S, CH * S);
+      w.globalCompositeOperation = "destination-in"; w.drawImage(p.mask[0], 0, 0, cw * S, CH * S);
+      w.globalCompositeOperation = "lighter"; w.drawImage(p.ember[0], -2, -2, cw * S + 4, CH * S + 4);
+      // draw the strip as chunks that curl and crumple as they burn, then fall
+      const mats = [];
+      for (let k = 0; k < p.nk; k++) {
+        const sx = k * C, sw = Math.min(C + 1, p.L - sx), fr = p.burnt[k] / p.total, q = fr * fr * (3 - 2 * fr);
+        const tf = Math.max(0, t - 4.2 - p.si * .14 - (p.rk[k] + 1) * .12);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.translate(p.rk2[k] * 70 * tf, 900 * tf * tf);
+        ctx.translate(p.cx, p.cy);
+        ctx.rotate(p.rot);
+        const m = p.sway; ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
+        ctx.translate(p.x0 + sx + sw / 2 - p.SW / 2, p.rk2[k] * 16 * q);
+        ctx.rotate(p.rk[k] * (.5 * q + 2.2 * tf));
+        ctx.scale(1 - .3 * q, 1 - .5 * q * (.6 + .4 * Math.abs(p.rk2[k])));
+        mats[k] = ctx.getTransform();
+        ctx.drawImage(p.work, sx, 0, sw, FH, -sw / 2, -FH / 2, sw, FH);
+      }
+      for (const i of p.spawn) {
+        const lx = (i % p.cw) * S + 2, ly = Math.floor(i / p.cw) * S + 2, k = Math.floor(lx / C), sw = Math.min(C + 1, p.L - k * C);
+        const pt = mats[k].transformPoint(new DOMPoint(lx - k * C - sw / 2, ly - FH / 2));
+        ash.push({ x: pt.x / dpr, y: pt.y / dpr, vx: rnd(-18, 18), vy: rnd(-45, -8), a: 0, life: rnd(3.2, 5.5), s: rnd(1.6, 4), spin: rnd(2, 7), ph: rnd(0, 6) });
+      }
+      p.spawn.length = 0;
+    }
+    // ash: hot specks first, then grey flakes that tumble and drift down
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (let j = ash.length - 1; j >= 0; j--) {
+      const a = ash[j];
+      a.a += dt;
+      if (a.a > a.life) { ash[j] = ash[ash.length - 1]; ash.pop(); continue; }
+      a.vy = Math.min(75, a.vy + 55 * dt);
+      a.x += (a.vx + Math.sin(a.a * 1.7 + a.ph) * 16) * dt;
+      a.y += a.vy * dt;
+      ctx.globalAlpha = Math.min(1, (a.life - a.a) / 1.2) * .9;
+      ctx.fillStyle = a.a < .35 ? "#ffc066" : a.a < .8 ? "#b0603a" : a.s > 3 ? "#4d4844" : "#8a847e";
+      ctx.fillRect(a.x, a.y, a.s * (.3 + .7 * Math.abs(Math.cos(a.a * a.spin + a.ph))), a.s * .7);
+    }
+    ctx.globalAlpha = 1;
+    if (first) { first = false; live.forEach(st => { st.style.transition = "none"; st.style.opacity = 0; }); }
+    raf = requestAnimationFrame(frame);
+  };
+  raf = requestAnimationFrame(frame);
+  return () => { cancelAnimationFrame(raf); canvas.remove(); };
+}
+
+// 1995 -> 2002: the film catches fire where it meets the screen edges and in holes, burns to ash, and what is left falls.
+// The view tilts down after it, to the floor, where the digital camera that was filming all along is standing.
+async function dropIntoDigital(el) {
+  setMachine("none");
+  const stopBurn = burnFilm(strips.filter(st => !st.classList.contains("off")));
+  await wait(4700);
+  el.style.transition = "none";
+  el.style.transform = "translateY(100vh)";
+  el.classList.add("on", "instant");
+  void el.offsetWidth;
+  stage.style.transition = el.style.transition = "transform 2.8s cubic-bezier(.55, 0, .25, 1)";
+  stage.style.transform = "translateY(-100vh)";
+  el.style.transform = "";
+  await wait(2900);
+  stage.classList.add("gone");
+  el.style.transition = "";
+  setTimeout(() => { stopBurn(); resetStrips(); }, 500);
+}
+
+async function showEra(i) {
+  const era = eras[i], prev = current;
+  current = era;
+  document.body.dataset.scene = era.scene || "";
+  caption.classList.add("swap");
+  stopScene();
+  stopScene = () => {};
+  if (era.scene) {
+    const el = document.getElementById("s-" + era.scene), images = await era.images;
+    document.querySelectorAll(".scene").forEach(sc => sc !== el && sc.classList.remove("on", "instant"));
+    stopScene = scenes[era.scene](el, images, prev && !prev.scene) || stopScene;
+    if (prev && !prev.scene) await dropIntoDigital(el);
+    else { setMachine("none"); await wait(500); stage.classList.add("gone"); el.classList.add("on"); await wait(400); }
+  } else {
+    document.querySelectorAll(".scene").forEach(sc => sc.classList.remove("on", "instant"));
+    resetStrips();
+    stage.classList.remove("gone");
+    stage.classList.add("moving");
+    layouts[era.layout].forEach((spot, s) => { // swing each strip to its new spot
+      strips[s].classList.toggle("off", !spot);
+      if (spot) Object.assign(strips[s].style, { left: spot[0] + "%", top: spot[1] + "%", rotate: spot[2] + "deg" });
+    });
+    const [images] = await Promise.all([era.images, wait(700)]);
+    layouts[era.layout].forEach((spot, s) => { // while blurred mid-swing, load the new era's pictures
+      if (!spot) return;
+      const reel = strips[s].firstChild;
+      if (images.length) reel.querySelectorAll("img").forEach(img => img.src = images[s % images.length]);
+      lastFilm = images[0] || lastFilm;
+      reel.classList.toggle("back", !!spot[3]);
+      reel.style.setProperty("--dur", perRun * frameW / (era.speed * spot[4]) + "s");
+    });
+    await wait(700);
+    stage.classList.remove("moving");
+    setMachine(era.machine || "projector");
+  }
+  for (const [name, value] of [["--tone", era.tone], ["--flick", era.flick], ["--grain", era.grain]]) document.body.style.setProperty(name, value);
+  year.textContent = era.year;
+  title.textContent = era.title;
+  fact.textContent = era.fact;
+  [...timeline.children].forEach((span, t) => span.className = t === i ? "now" : "");
+  caption.classList.remove("swap");
+}
+
+let skipped = false;
+const finish = () => { skipped = true; leader.classList.add("done"); end.classList.add("show"); skip.hidden = true; };
+skip.onclick = finish;
+enter.onclick = () => location.href = "streamers.html"; // the film-reel gallery
+dial.onanimationiteration = () => count.textContent = Number(count.textContent) - 1;
+
+(async () => {
+  await new Promise(r => dial.addEventListener("animationend", r, { once: true }));
+  if (skipped) return;
+  leader.classList.add("done");
+  await wait(1200);
+  const first = Number(new URLSearchParams(location.search).get("era")) || 0; // intro.html?era=2 starts at the third era
+  for (let i = first; i < eras.length && !skipped; i++) {
+    await showEra(i);
+    await wait(eras[i].hold || 5000);
+  }
+  finish();
+})();
+</script>
+</body></html>
