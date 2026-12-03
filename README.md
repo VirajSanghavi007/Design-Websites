@@ -29,3 +29,25 @@ All sources are from Wikimedia Commons and are public domain in the US (publishe
 | `willie.webp` | Steamboat Willie (Disney, 1928) | [File:Steamboat Willie (1928) by Walt Disney.webm](https://commons.wikimedia.org/wiki/File:Steamboat_Willie_(1928)_by_Walt_Disney.webm) |
 
 Steamboat Willie entered the US public domain on 1 January 2024. The film is free to use, but Mickey Mouse is still a Disney trademark, so the page uses the frames only as film history and never as branding.
+
+## Your own footage (`film-history/tools/myfilms.py`)
+
+The page can show your own clips and pictures in any era, including the modern ones that ship without film. Everything you add is listed in `film-history/frames/mine.json`, keyed by the era's year, and it replaces that era's built-in material. Delete an era's entry (or run `clear`) and the built-in material comes back.
+
+Needs `ffmpeg` and `ffprobe` on PATH, plus Pillow and numpy. Run from the repo root:
+
+```
+python film-history/tools/myfilms.py list                                      # every era and what it shows
+python film-history/tools/myfilms.py strip "D:/clips/oz.mp4" --era 1939 --id oz  # a moving strip from a video
+python film-history/tools/myfilms.py strip clip.mp4 --era 1995 --id toys --start 63.5 --stride 3
+python film-history/tools/myfilms.py still poster.jpg --era 2002              # a picture (strip eras or scenes)
+python film-history/tools/myfilms.py clear --era 1939                         # back to the built-in material
+```
+
+- `strip` scans the video for the shot with the most movement, skips cuts and dark frames, picks how many exposures to skip so each frame visibly moves (`--stride`), and writes `frames/<id>.webp` (24 frames, `--frames` to change). Give `--start` (seconds) to choose the moment yourself, `--crop crop=w:h:x:y` (an ffmpeg crop filter) to cut black bars, and `--scan-from`/`--scan-length` to search only part of a long film. Running it again with the same `--id` replaces that strip; different ids in one era all play as separate reels.
+- `still` copies the picture to `frames/mine/` (at most 1600 px wide). The scene eras (2002 onward) use the first picture, and the IMAX and digital scenes use all of them. In a strip era, pictures show as stills when the era has no strip of yours.
+- Commit `frames/mine.json`, the new `.webp` files and `frames/mine/` to publish them.
+
+This site is public: only publish footage and pictures you made or have the right to share.
+
+Tests: `python -m pytest film-history/tools -n 20` (the ffmpeg tests skip when ffmpeg is missing).

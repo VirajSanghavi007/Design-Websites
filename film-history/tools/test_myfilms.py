@@ -1,0 +1,247 @@
+"""Tests for myfilms.py. Unit (pure helpers, mocked ffmpeg), smoke (CLI runs) and integration (real ffmpeg on a
+generated video; skipped when ffmpeg is missing). Run: python -m pytest film-history/tools -n 20"""
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).parent))
+import myfilms as mf  # noqa: E402
+
+PAGE = '<script>const eras = [\n  { year: "1878", x: 1 },\n  { year: "1939", x: 2 },\n  { year: "2002", scene: "d" },\n];</script>'
+
+
+@pytest.fixture
+def root(tmp_path):
+    (tmp_path / "frames").mkdir()
+    (tmp_path / "index.html").write_text(PAGE, encoding="utf-8")
+    return tmp_path
+
+
+# ---------- unit ----------
+
+def test_eras_in_page():
+    assert mf.eras_in_page(PAGE) == ["1878", "1939", "2002"]
+
+
+def test_strip_filter_parts():
+    f = mf.strip_filter(24, 3)
+    assert f.startswith("mpdecimate,")
+    assert "not(mod(n\\,3))" in f and "tile=24x1" in f
+    assert "scale=194:138" in f and "crop=194:138" in f and "pad=200:138:0:0:0x0b0906" in f
+    assert mf.strip_filter(5, 1, "crop=10:10:0:0").startswith("crop=10:10:0:0,mpdecimate")
+
+
+def test_shots_split_at_cuts_and_skip_dark_and_short():
+    # frames 0-9 bright, cut, 10-14 bright (short), cut, 15-29 dark
+    bright = [100] * 15 + [5] * 15
+    d1 = [1] * 29
+    d1[9] = 50; d1[14] = 50
+    assert list(mf.shots(d1, bright, 24, 6)) == [(0, 10)]
+    assert list(mf.shots(d1, bright, 24, 5)) == [(0, 10), (10, 15)]
+
+
+def test_shots_keep_dim_but_not_dark():
+    assert list(mf.shots([1] * 9, [30] * 10, 24, 5)) == [(0, 10)]
+    assert list(mf.shots([1] * 9, [mf.DARK] * 10, 24, 5)) == [(0, 10)]
+    assert list(mf.shots([1] * 9, [mf.DARK - 1] * 10, 24, 5)) == []
+
+
+def test_shots_threshold_is_strict():
+    assert list(mf.shots([mf.CUT] * 9, [100] * 10, 24, 10)) == [(0, 10)]
+
+
+def test_best_shot_picks_most_motion():
+    bright = [100] * 60
+    d1 = [1] * 59
+    d1[29] = 99                                   # cut between frame 29 and 30
+    d3 = [2] * 30 + [9] * 27                      # second shot moves more
+    t, length = mf.best_shot(d1, d3, bright, 10.0, 10)
+    assert t == pytest.approx(3.2) and length == 26
+
+
+def test_best_shot_ignores_frames_next_to_the_cut():
+    # shot A's only motion sits in its first two frames (cut flash); shot B moves steadily: B must win
+    bright = [100] * 40
+    d1 = [1] * 39
+    d1[19] = 99
+    d3 = [90, 90] + [0] * 18 + [5] * 17
+    assert mf.best_shot(d1, d3, bright, 10.0, 6)[0] == pytest.approx(2.2)
+
+
+def test_best_shot_skips_a_tail_with_no_motion_samples():
+    # last shot is 5 frames; d3 ends 3 before the clip, so nothing is left to score after trimming
+    bright = [100] * 15
+    d1 = [1] * 14
+    d1[9] = 99
+    assert mf.best_shot(d1, [1] * 12, bright, 10.0, 1) == (pytest.approx(0.2), 6)
+
+
+def test_best_shot_none_when_too_short():
+    assert mf.best_shot([1] * 9, [1] * 7, [100] * 10, 24, 20) is None
+
+
+def test_pick_stride():
+    motion = {1: 3, 2: 8, 3: 13, 4: 20}
+    assert mf.pick_stride(motion, 200, 24) == 3       # smallest that reaches TARGET
+    assert mf.pick_stride(motion, 60, 24) == 2        # 3*24 > 60, so the biggest that fits
+    assert mf.pick_stride(motion, 72, 24) == 3        # exactly fits
+    assert mf.pick_stride({1: 1}, 5, 24) == 1         # nothing fits: fall back to 1
+    assert mf.pick_stride({1: 12, 2: 30}, 999, 24) == 1  # TARGET itself is enough
+
+
+def test_real_tiles():
+    assert mf.real_tiles([50, 60, 0, 0]) == 2
+    assert mf.real_tiles([50, 60, 70]) == 3
+    assert mf.real_tiles([0, 0]) == 1
+    assert mf.real_tiles([50, 1.9]) == 1 and mf.real_tiles([50, 2.0]) == 2
+
+
+def test_set_entry_films_replace_same_id_and_images_dedupe():
+    m = mf.set_entry({}, "1939", "films", ["oz", 24])
+    m = mf.set_entry(m, "1939", "films", ["gwtw", 20])
+    m = mf.set_entry(m, "1939", "films", ["oz", 18])
+    assert m["1939"]["films"] == [["gwtw", 20], ["oz", 18]]
+    m = mf.set_entry(m, "2002", "images", "frames/mine/a.jpg")
+    m = mf.set_entry(m, "2002", "images", "frames/mine/a.jpg")
+    assert m["2002"]["images"] == ["frames/mine/a.jpg"]
+
+
+def test_safe_id():
+    assert mf.safe_id("The Wizard of Oz!") == "the-wizard-of-oz"
+    with pytest.raises(ValueError):
+        mf.safe_id("!!!")
+
+
+def test_load_save_roundtrip(root):
+    assert mf.load(root) == {}
+    mf.save(root, {"1939": {"films": [["oz", 24]]}})
+    assert json.loads((root / "frames" / "mine.json").read_text()) == {"1939": {"films": [["oz", 24]]}}
+
+
+def test_check_era_rejects_unknown(root):
+    mf.check_era(root, "1939")
+    with pytest.raises(SystemExit):
+        mf.check_era(root, "1940")
+
+
+def test_cmd_strip_mocked_uses_found_shot(root, monkeypatch):
+    calls = {}
+    monkeypatch.setattr(mf, "probe", lambda v: (24.0, 600.0))
+    monkeypatch.setattr(mf, "scan", lambda v, s, l: (24.0, [1], [1], [100]))
+    monkeypatch.setattr(mf, "best_shot", lambda *a: (10.0, 240))
+    monkeypatch.setattr(mf, "step_motion", lambda v, s, l, fps, c: ({1: 2, 2: 14}, 240))
+    def fake_build(video, out, start, n, stride, crop):
+        calls.update(start=start, n=n, stride=stride); out.write_bytes(b"x"); return 22
+    monkeypatch.setattr(mf, "build_strip", fake_build)
+    a = SimpleNamespace(video="v.mp4", era="1939", id="Oz", start=None, frames=24, stride=None, crop="",
+                        scan_from=5.0, scan_length=0)
+    mf.cmd_strip(a, root)
+    assert calls == {"start": 15.0, "n": 24, "stride": 2}
+    assert mf.load(root) == {"1939": {"films": [["oz", 22]]}}
+
+
+@pytest.mark.parametrize("ident", ["horse", "roundhay", "sneeze", "dickson", "lumiere", "train", "moon", "robbery",
+                                   "willie", "kid", "general", "jazz", "nosferatu", "mine"])
+def test_cmd_strip_rejects_builtin_id(root, monkeypatch, ident):
+    monkeypatch.setattr(mf, "probe", lambda v: (24.0, 600.0))
+    a = SimpleNamespace(video="v.mp4", era="1939", id=ident, start=1.0, frames=24, stride=2, crop="",
+                        scan_from=0, scan_length=0)
+    with pytest.raises(SystemExit):
+        mf.cmd_strip(a, root)
+
+
+def test_cmd_strip_no_shot_exits(root, monkeypatch):
+    monkeypatch.setattr(mf, "probe", lambda v: (24.0, 600.0))
+    monkeypatch.setattr(mf, "scan", lambda v, s, l: (24.0, [], [], []))
+    a = SimpleNamespace(video="v.mp4", era="1939", id="oz", start=None, frames=24, stride=None, crop="",
+                        scan_from=0, scan_length=0)
+    with pytest.raises(SystemExit):
+        mf.cmd_strip(a, root)
+
+
+def test_cmd_clear_removes_files_and_entry(root):
+    (root / "frames" / "oz.webp").write_bytes(b"x")
+    (root / "frames" / "mine").mkdir()
+    (root / "frames" / "mine" / "a.jpg").write_bytes(b"x")
+    mf.save(root, {"1939": {"films": [["oz", 24]], "images": ["frames/mine/a.jpg"]}, "2002": {"images": []}})
+    mf.cmd_clear(SimpleNamespace(era="1939"), root)
+    assert not (root / "frames" / "oz.webp").exists() and not (root / "frames" / "mine" / "a.jpg").exists()
+    assert mf.load(root) == {"2002": {"images": []}}
+
+
+def test_cmd_list(root, capsys):
+    mf.save(root, {"1939": {"films": [["oz", 24]]}})
+    mf.cmd_list(None, root)
+    out = capsys.readouterr().out.splitlines()
+    assert out[0].startswith("1878") and "(built-in)" in out[0]
+    assert "strip oz (24 frames)" in out[1]
+
+
+def test_cmd_still_resizes_and_records(root, tmp_path):
+    from PIL import Image
+    src = tmp_path / "Big Pic.png"
+    Image.new("RGB", (3200, 1000), (200, 10, 10)).save(src)
+    mf.cmd_still(SimpleNamespace(image=str(src), era="2002", id=None), root)
+    out = root / "frames" / "mine" / "big-pic.jpg"
+    assert Image.open(out).size == (1600, 500)
+    assert mf.load(root) == {"2002": {"images": ["frames/mine/big-pic.jpg"]}}
+
+
+# ---------- smoke ----------
+
+def test_cli_help_runs():
+    r = subprocess.run([sys.executable, str(Path(mf.__file__)), "--help"], capture_output=True, text=True)
+    assert r.returncode == 0 and "strip" in r.stdout
+
+
+def test_main_list_on_real_page(capsys):
+    mf.main(["list"])
+    assert "1939" in capsys.readouterr().out
+
+
+# ---------- integration (real ffmpeg) ----------
+
+@pytest.fixture(scope="session")
+def ffmpeg_available():
+    if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
+        pytest.skip("ffmpeg not on PATH")
+
+
+@pytest.fixture(scope="session")
+def two_shot_video(tmp_path_factory, ffmpeg_available):
+    """6 s still grey card, then a hard cut to 6 s of a moving test pattern: the moving shot must win."""
+    d = tmp_path_factory.mktemp("vid")
+    out = d / "two shots.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y",
+                    "-f", "lavfi", "-i", "color=c=0x808080:s=320x240:r=24:d=6",
+                    "-f", "lavfi", "-i", "testsrc2=s=320x240:r=24:d=6",
+                    "-filter_complex", "[0][1]concat=n=2:v=1[v]", "-map", "[v]", "-pix_fmt", "yuv420p", str(out)],
+                   check=True)
+    return out
+
+
+def test_integration_strip_end_to_end(root, two_shot_video):
+    from PIL import Image
+    mf.main(["strip", str(two_shot_video), "--era", "1939", "--id", "test oz", "--frames", "12"], root=root)
+    out = root / "frames" / "test-oz.webp"
+    im = Image.open(out)
+    films = mf.load(root)["1939"]["films"]
+    assert films[0][0] == "test-oz" and im.size == (films[0][1] * 200, 138) and films[0][1] >= 10
+
+
+def test_integration_scan_finds_the_moving_shot(two_shot_video):
+    fps, d1, d3, bright = mf.scan(two_shot_video, progress=False)
+    t, length = mf.best_shot(d1, d3, bright, fps, 24)
+    assert fps == pytest.approx(24) and 5.9 < t < 6.5 and length > 100
+
+
+def test_integration_build_strip_trims_black_padding(tmp_path, two_shot_video):
+    from PIL import Image
+    out = tmp_path / "s.webp"
+    n = mf.build_strip(two_shot_video, out, 11.0, 24, 2)     # only ~1 s (24 frames) left: about 12 real tiles
+    assert 8 <= n < 24 and Image.open(out).width == n * 200

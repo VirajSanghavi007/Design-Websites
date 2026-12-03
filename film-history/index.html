@@ -462,9 +462,15 @@ const picture = (page, big) => fetch(`https://en.wikipedia.org/api/rest_v1/page/
     return o.width <= 1600 || !t ? o.source : t.replace(/\/\d+px-/, "/1600px-");
   }).catch(() => null);
 const loadImage = src => { const im = new Image(); im.src = src; return im.decode().then(() => im, () => null); };
+// Your own footage: frames/mine.json maps an era's year to { films: [[id, n], ...] } (strips made by tools/myfilms.py)
+// and/or { images: ["frames/mine/x.jpg", ...] } (stills for strips or the modern scenes). It wins over the built-in choice.
+const mine = fetch("frames/mine.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
 eras.forEach(e => { // load during the countdown
-  e.images = e.films ? Promise.resolve([]) : Promise.all(e.pages.map(p => picture(p, !!e.scene))).then(list => list.filter(Boolean));
-  if (e.films) e.sprites = Promise.all(e.films.map(([id, n]) => loadImage(`frames/${id}.webp`).then(img => ({ id, n, img }))));
+  const own = mine.then(m => m[e.year] || {});
+  const films = own.then(o => o.films?.length ? o.films : o.images?.length ? null : e.films);
+  e.images = Promise.all([own, films]).then(([o, f]) => f ? [] : o.images?.length ? o.images
+    : Promise.all(e.pages.map(p => picture(p, !!e.scene))).then(list => list.filter(Boolean)));
+  e.sprites = films.then(f => f && Promise.all(f.map(([id, n]) => loadImage(`frames/${id}.webp`).then(img => ({ id, n, img })))));
 });
 
 // Five strips, long enough to cross the screen from a corner. Each holds two identical runs of frames so it loops without a jump.
