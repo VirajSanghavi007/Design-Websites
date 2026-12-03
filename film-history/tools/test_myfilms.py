@@ -12,7 +12,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent))
 import myfilms as mf  # noqa: E402
 
-PAGE = '<script>const eras = [\n  { year: "1878", x: 1 },\n  { year: "1939", x: 2 },\n  { year: "2002", scene: "d" },\n];</script>'
+PAGE = '<script>const eras = [\n  { year: "1878", x: 1 },\n  { year: "1939", x: 2 },\n  { year: "2002", scene: "d" },\n  { year: "2008", scene: "imax", hold: 1 },\n  { year: "2019", scene: "volume" },\n];</script>'
 
 
 @pytest.fixture
@@ -25,7 +25,21 @@ def root(tmp_path):
 # ---------- unit ----------
 
 def test_eras_in_page():
-    assert mf.eras_in_page(PAGE) == ["1878", "1939", "2002"]
+    assert mf.eras_in_page(PAGE) == ["1878", "1939", "2002", "2008", "2019"]
+
+
+def test_video_eras_imax_and_volume():
+    assert mf.video_eras(PAGE) == ["2008", "2019"]
+
+
+def test_video_filter_never_upscales():
+    assert mf.video_filter(1280) == "scale='min(1280,iw)':-2,setsar=1"
+
+
+def test_set_entry_video_replaces():
+    m = mf.set_entry({}, "2008", "video", "frames/mine/a.mp4")
+    m = mf.set_entry(m, "2008", "video", "frames/mine/b.mp4")
+    assert m == {"2008": {"video": "frames/mine/b.mp4"}}
 
 
 def test_strip_filter_parts():
@@ -174,10 +188,62 @@ def test_cmd_clear_removes_files_and_entry(root):
     assert mf.load(root) == {"2002": {"images": []}}
 
 
+def test_cmd_clear_removes_video(root):
+    (root / "frames" / "mine").mkdir()
+    for f in ("c.mp4", "c.jpg"):
+        (root / "frames" / "mine" / f).write_bytes(b"x")
+    mf.save(root, {"2008": {"video": "frames/mine/c.mp4", "images": ["frames/mine/c.jpg"]}})
+    mf.cmd_clear(SimpleNamespace(era="2008"), root)
+    assert list((root / "frames" / "mine").iterdir()) == [] and mf.load(root) == {}
+
+
+def test_cmd_video_rejects_non_imax_era(root):
+    with pytest.raises(SystemExit):
+        mf.cmd_video(SimpleNamespace(video="v.mp4", era="2002", id=None, start=0, seconds=12, width=1280), root)
+
+
+def test_cmd_video_mocked(root, monkeypatch):
+    runs = []
+    monkeypatch.setattr(mf, "probe", lambda v: (24.0, 5.0))
+
+    def fake_run(cmd, check):
+        runs.append(cmd)
+        Path(cmd[-1]).write_bytes(b"x")
+    monkeypatch.setattr(mf.subprocess, "run", fake_run)
+    (root / "frames" / "mine").mkdir()
+    (root / "frames" / "mine" / "old.mp4").write_bytes(b"x")
+    mf.save(root, {"2008": {"video": "frames/mine/old.mp4"}})
+    mf.cmd_video(SimpleNamespace(video="D:/x/My Clip.mp4", era="2008", id=None, start=1.0, seconds=12, width=640), root)
+    enc, pos = runs
+    assert enc[enc.index("-ss") + 1] == "1.0" and enc[enc.index("-t") + 1] == "4.0"
+    assert enc[enc.index("-vf") + 1] == mf.video_filter(640) and "-an" in enc
+    assert pos[pos.index("-ss") + 1] == "2.0" and pos[-1].endswith("my-clip.jpg")
+    assert not (root / "frames" / "mine" / "old.mp4").exists()
+    assert mf.load(root) == {"2008": {"video": "frames/mine/my-clip.mp4", "images": ["frames/mine/my-clip.jpg"]}}
+
+
+def test_cmd_video_same_id_keeps_file(root, monkeypatch):
+    monkeypatch.setattr(mf, "probe", lambda v: (24.0, 5.0))
+    monkeypatch.setattr(mf.subprocess, "run", lambda cmd, check: Path(cmd[-1]).write_bytes(b"x"))
+    a = SimpleNamespace(video="c.mp4", era="2008", id="c", start=0, seconds=12, width=1280)
+    mf.cmd_video(a, root)
+    mf.cmd_video(a, root)
+    assert (root / "frames" / "mine" / "c.mp4").exists()
+
+
+def test_cmd_video_caps_length(root, monkeypatch):
+    runs = []
+    monkeypatch.setattr(mf, "probe", lambda v: (24.0, 600.0))
+    monkeypatch.setattr(mf.subprocess, "run", lambda cmd, check: (runs.append(cmd), Path(cmd[-1]).write_bytes(b"x")))
+    mf.cmd_video(SimpleNamespace(video="c.mp4", era="2008", id="c", start=0, seconds=12, width=1280), root)
+    assert runs[0][runs[0].index("-t") + 1] == "12"
+
+
 def test_cmd_list(root, capsys):
-    mf.save(root, {"1939": {"films": [["oz", 24]]}})
+    mf.save(root, {"1939": {"films": [["oz", 24]]}, "2008": {"video": "frames/mine/c.mp4"}})
     mf.cmd_list(None, root)
     out = capsys.readouterr().out.splitlines()
+    assert "clip frames/mine/c.mp4" in out[3]
     assert out[0].startswith("1878") and "(built-in)" in out[0]
     assert "strip oz (24 frames)" in out[1]
 
@@ -238,6 +304,19 @@ def test_integration_scan_finds_the_moving_shot(two_shot_video):
     fps, d1, d3, bright = mf.scan(two_shot_video, progress=False)
     t, length = mf.best_shot(d1, d3, bright, fps, 24)
     assert fps == pytest.approx(24) and 5.9 < t < 6.5 and length > 100
+
+
+def test_integration_video_end_to_end(root, two_shot_video):
+    from PIL import Image
+    mf.main(["video", str(two_shot_video), "--era", "2008", "--start", "6", "--seconds", "3", "--width", "160"], root=root)
+    clip = root / "frames" / "mine" / "two-shots.mp4"
+    fps, dur = mf.probe(clip)
+    assert abs(dur - 3) < .2 and Image.open(clip.with_suffix(".jpg")).size == (160, 120)
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(clip)],
+                       capture_output=True, text=True)
+    assert r.stdout.split() == ["video"]
+    mf.main(["clear", "--era", "2008"], root=root)
+    assert not any((root / "frames" / "mine").iterdir())
 
 
 def test_integration_build_strip_trims_black_padding(tmp_path, two_shot_video):

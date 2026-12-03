@@ -41,11 +41,13 @@ python film-history/tools/myfilms.py list                                      #
 python film-history/tools/myfilms.py strip "D:/clips/oz.mp4" --era 1939 --id oz  # a moving strip from a video
 python film-history/tools/myfilms.py strip clip.mp4 --era 1995 --id toys --start 63.5 --stride 3
 python film-history/tools/myfilms.py still poster.jpg --era 2002              # a picture (strip eras or scenes)
+python film-history/tools/myfilms.py video clip.mp4 --era 2008               # a looping clip in the IMAX scene (or --era 2019)
 python film-history/tools/myfilms.py clear --era 1939                         # back to the built-in material
 ```
 
 - `strip` scans the video for the shot with the most movement, skips cuts and dark frames, picks how many exposures to skip so each frame visibly moves (`--stride`), and writes `frames/<id>.webp` (24 frames, `--frames` to change). Give `--start` (seconds) to choose the moment yourself, `--crop crop=w:h:x:y` (an ffmpeg crop filter) to cut black bars, and `--scan-from`/`--scan-length` to search only part of a long film. Running it again with the same `--id` replaces that strip; different ids in one era all play as separate reels.
 - `still` copies the picture to `frames/mine/` (at most 1600 px wide). The scene eras (2002 onward) use the first picture, and the IMAX and digital scenes use all of them. In a strip era, pictures show as stills when the era has no strip of yours.
+- `video` re-encodes a clip (no sound, at most 1280 px wide and 12 s; `--start`, `--seconds`, `--width` to change) to `frames/mine/<id>.mp4` with a poster picture. The 2008 IMAX scene plays it on a loop in both the 35 mm and the IMAX frame, so it keeps running while the frame grows and docks. The 2019 volume spreads it across its fifteen LED panels (one decoder, each panel draws its slice). Only these two scenes play clips.
 - Commit `frames/mine.json`, the new `.webp` files and `frames/mine/` to publish them.
 
 This site is public: only publish footage and pictures you made or have the right to share.

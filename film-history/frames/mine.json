@@ -1,1 +1,28 @@
-{}
+{
+  "1995": {
+    "films": [
+      [
+        "clip1995",
+        24
+      ]
+    ]
+  },
+  "2008": {
+    "video": "frames/mine/2009.mp4",
+    "images": [
+      "frames/mine/2009.jpg"
+    ]
+  },
+  "2019": {
+    "video": "frames/mine/2019.mp4",
+    "images": [
+      "frames/mine/2019.jpg"
+    ]
+  },
+  "2025": {
+    "video": "frames/mine/2025.mp4",
+    "images": [
+      "frames/mine/2025.jpg"
+    ]
+  }
+}

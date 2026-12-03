@@ -6,6 +6,8 @@ This tool lets you replace any era with your own material, from a video or pictu
   strip  make a film strip from a video: picks one shot with lots of movement (or the one you name), keeps
          every k-th frame so each frame is a visible step of the motion, and saves frames/<id>.webp
   still  add a picture (for an era's strips, or for the modern scenes from 2002 on)
+  video  play a clip of yours, looping, in the 2008 IMAX scene (it keeps running as the frame grows to IMAX)
+         across the 2019 LED volume wall, or on the monitor of the 2025 phone rig (it freezes for the bullet-time orbit)
   clear  remove your material from an era (the page goes back to its built-in choice)
   list   show the eras and what you have set
 
@@ -14,6 +16,7 @@ Everything you add is recorded in frames/mine.json, which the page reads. Exampl
   python tools/myfilms.py strip "D:/Movies/oz.mp4" --era 1939 --id oz
   python tools/myfilms.py strip "D:/Movies/oz.mp4" --era 1939 --id oz2 --start 3605.5 --stride 3
   python tools/myfilms.py still "D:/Pictures/attack-of-the-clones.jpg" --era 2002
+  python tools/myfilms.py video "D:/Movies/clip.mp4" --era 2008
   python tools/myfilms.py clear --era 1939
 
 Needs ffmpeg and ffprobe on PATH, plus numpy and Pillow.
@@ -91,6 +94,9 @@ def real_tiles(tile_brightness: list[float]) -> int:
 def set_entry(manifest: dict, era: str, kind: str, value) -> dict:
     """Add a film ([id, n]) or an image (path) to an era. A film with the same id is replaced."""
     entry = manifest.setdefault(era, {})
+    if kind == "video":
+        entry[kind] = value
+        return manifest
     items = entry.setdefault(kind, [])
     if kind == "films":
         items[:] = [f for f in items if f[0] != value[0]]
@@ -98,6 +104,16 @@ def set_entry(manifest: dict, era: str, kind: str, value) -> dict:
         return manifest
     items.append(value)
     return manifest
+
+
+def video_eras(html: str) -> list[str]:
+    """Eras whose scene can play a clip: the IMAX scene, the LED volume and the phone rig."""
+    return re.findall(r'\{ year: "([^"]+)", scene: "(?:imax|volume|phones)"', html)
+
+
+def video_filter(width: int) -> str:
+    """Scale to at most `width` px wide (never up), even sizes for h264."""
+    return f"scale='min({width},iw)':-2,setsar=1"
 
 
 def safe_id(s: str) -> str:
@@ -238,6 +254,32 @@ def cmd_still(a, root: Path) -> None:
     print(f"Saved {rel} ({out.stat().st_size // 1024} KB) for era {a.era}")
 
 
+def cmd_video(a, root: Path) -> None:
+    html = (root / "index.html").read_text(encoding="utf-8")
+    if a.era not in video_eras(html):
+        sys.exit(f"era {a.era!r} cannot play a clip; use one of: {', '.join(video_eras(html))}")
+    src = Path(a.video)
+    ident = safe_id(a.id or src.stem)
+    out = root / "frames" / "mine" / f"{ident}.mp4"
+    poster = out.with_suffix(".jpg")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    _, dur = probe(src)
+    length = min(a.seconds, dur - a.start) if dur else a.seconds
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(a.start), "-i", str(src), "-t", str(length), "-an", "-sn",
+                    "-vf", video_filter(a.width), "-c:v", "libx264", "-crf", "26", "-preset", "slow", "-pix_fmt", "yuv420p",
+                    "-movflags", "+faststart", str(out)], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(length / 2), "-i", str(out), "-frames:v", "1",
+                    "-q:v", "3", str(poster)], check=True)
+    m = load(root)
+    old = m.get(a.era, {}).get("video")
+    if old and old != out.relative_to(root).as_posix():
+        (root / old).unlink(missing_ok=True)
+    m = set_entry(m, a.era, "video", out.relative_to(root).as_posix())
+    save(root, set_entry(m, a.era, "images", poster.relative_to(root).as_posix()))
+    print(f"Saved frames/mine/{ident}.mp4 ({out.stat().st_size // 1024} KB, {length:.1f}s, no sound) and its poster "
+          f"for era {a.era}")
+
+
 def cmd_clear(a, root: Path) -> None:
     m = load(root)
     entry = m.pop(a.era, None)
@@ -247,7 +289,7 @@ def cmd_clear(a, root: Path) -> None:
         return
     for ident, _ in entry.get("films", []):
         (root / "frames" / f"{ident}.webp").unlink(missing_ok=True)
-    for rel in entry.get("images", []):
+    for rel in entry.get("images", []) + ([entry["video"]] if entry.get("video") else []):
         (root / rel).unlink(missing_ok=True)
     print(f"cleared era {a.era}; it shows its built-in material again")
 
@@ -256,7 +298,7 @@ def cmd_list(a, root: Path) -> None:
     m = load(root)
     for era in eras_in_page((root / "index.html").read_text(encoding="utf-8")):
         e = m.get(era, {})
-        mine = [f"strip {f[0]} ({f[1]} frames)" for f in e.get("films", [])] + [f"still {i}" for i in e.get("images", [])]
+        mine = [f"strip {f[0]} ({f[1]} frames)" for f in e.get("films", [])] + [f"still {i}" for i in e.get("images", [])]             + ([f"clip {e['video']}"] if e.get("video") else [])
         print(f"{era:6s} {'; '.join(mine) if mine else '(built-in)'}")
 
 
@@ -273,11 +315,16 @@ def main(argv=None, root: Path = ROOT) -> None:
     s.add_argument("--scan-length", type=float, default=0, help="only search this many seconds")
     t = sub.add_parser("still", help="add a picture to an era")
     t.add_argument("image"); t.add_argument("--era", required=True); t.add_argument("--id")
+    v = sub.add_parser("video", help="play a looping clip in the IMAX, LED volume or phone-rig scene")
+    v.add_argument("video"); v.add_argument("--era", required=True); v.add_argument("--id")
+    v.add_argument("--start", type=float, default=0, help="seconds into the clip to begin (default 0)")
+    v.add_argument("--seconds", type=float, default=12, help="longest clip to keep (default 12)")
+    v.add_argument("--width", type=int, default=1280, help="largest width in px (default 1280)")
     c = sub.add_parser("clear", help="remove your material from an era")
     c.add_argument("--era", required=True)
     sub.add_parser("list", help="show eras and your material")
     a = ap.parse_args(argv)
-    {"strip": cmd_strip, "still": cmd_still, "clear": cmd_clear, "list": cmd_list}[a.cmd](a, root)
+    {"strip": cmd_strip, "still": cmd_still, "video": cmd_video, "clear": cmd_clear, "list": cmd_list}[a.cmd](a, root)
 
 
 if __name__ == "__main__":

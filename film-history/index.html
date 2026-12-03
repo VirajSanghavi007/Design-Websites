@@ -122,9 +122,9 @@ body { margin: 0; height: 100vh; overflow: hidden; background: #0c0a07; color: #
 .cmp .f70, .cmp .f35 { position: absolute; overflow: hidden; }
 .cmp .f70 { inset: 0; outline: 3px solid #f3d48a; transform: scale(.314, .33); opacity: 0; transition: transform 1.8s cubic-bezier(.65, 0, .35, 1), opacity .5s; }
 #s-imax.grow .f70 { transform: none; opacity: 1; }
-.cmp .f70 img { opacity: .6; }
+.cmp .f70 img, .cmp .f70 video { opacity: .6; }
 .cmp .f35 { left: 50%; top: 50%; width: 31.43%; height: 32.99%; translate: -50% -50%; outline: 3px solid #fff; box-shadow: 0 0 30px #000; }
-.cmp img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cmp img, .cmp video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cmp .grid { position: absolute; left: 50%; top: 50%; width: 94.29%; height: 98.97%; translate: -50% -50%; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); }
 .cmp .grid i { outline: 2px dashed #ffffffb0; outline-offset: -1px; opacity: 0; transition: opacity .35s; }
 #s-imax.tile .grid i { opacity: 1; }
@@ -161,6 +161,7 @@ body[data-scene="stereo"] #caption { max-width: min(500px, 34vw); }
 .ring { position: absolute; left: 50%; top: 40%; transform-style: preserve-3d; animation: look 11s ease-in-out infinite alternate; }
 @keyframes look { from { transform: rotateY(-13deg); } to { transform: rotateY(13deg); } }
 .led { position: absolute; width: 9vw; height: 64vh; outline: 1px solid #000; background-size: calc(9vw * 15) 100%; filter: brightness(1.15) saturate(1.2); }
+.led canvas { width: 100%; height: 100%; display: block; }
 .led::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, #0007 0 1px, transparent 1px 4px), repeating-linear-gradient(90deg, #0007 0 1px, transparent 1px 4px); }
 .crew { position: absolute; left: 58%; bottom: 0; translate: -50% 0; width: min(66vw, 860px); }
 .crew .dolly { animation: dolly 11s ease-in-out infinite alternate; }
@@ -463,13 +464,15 @@ const picture = (page, big) => fetch(`https://en.wikipedia.org/api/rest_v1/page/
   }).catch(() => null);
 const loadImage = src => { const im = new Image(); im.src = src; return im.decode().then(() => im, () => null); };
 // Your own footage: frames/mine.json maps an era's year to { films: [[id, n], ...] } (strips made by tools/myfilms.py)
-// and/or { images: ["frames/mine/x.jpg", ...] } (stills for strips or the modern scenes). It wins over the built-in choice.
+// and/or { images: ["frames/mine/x.jpg", ...] } (stills for strips or the modern scenes) and/or { video: "frames/mine/x.mp4" }
+// (a looping clip, played by the IMAX scene). It wins over the built-in choice.
 const mine = fetch("frames/mine.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
 eras.forEach(e => { // load during the countdown
   const own = mine.then(m => m[e.year] || {});
   const films = own.then(o => o.films?.length ? o.films : o.images?.length ? null : e.films);
   e.images = Promise.all([own, films]).then(([o, f]) => f ? [] : o.images?.length ? o.images
     : Promise.all(e.pages.map(p => picture(p, !!e.scene))).then(list => list.filter(Boolean)));
+  e.video = own.then(o => o.video || null);
   e.sprites = films.then(f => f && Promise.all(f.map(([id, n]) => loadImage(`frames/${id}.webp`).then(img => ({ id, n, img })))));
 });
 
@@ -563,11 +566,16 @@ const scenes = {
     }, 42)];
     return () => { timers.forEach(clearInterval); cancelAnimationFrame(raf); };
   },
-  imax(el, images) { // phase 1: the two frames at true size, centre screen. Phase 2: they shrink top-left and the camera appears.
+  imax(el, images, fromFilm, video) { // phase 1: the two frames at true size, centre screen. Phase 2: they shrink top-left and the camera appears.
     const run = el.querySelector(".run70"), cmp = el.querySelector(".cmp");
     const set = [...images, ...images];
     run.innerHTML = [...set, ...set].map(src => `<img src="${src}" alt="">`).join("");
-    cmp.querySelectorAll("img").forEach(img => img.src = images[0] || "");
+    // your clip, if any, plays in both frames and loops, so it keeps running while the frame grows to IMAX and docks
+    cmp.querySelectorAll(".f70, .f35").forEach(box => box.innerHTML = video
+      ? `<video src="${video}" muted loop playsinline preload="auto"></video>` : `<img src="${images[0] || ""}" alt="">`);
+    const [v70, v35] = cmp.querySelectorAll("video");
+    const sync = v70 && setInterval(() => Math.abs(v70.currentTime - v35.currentTime) > .08 && (v70.currentTime = v35.currentTime), 500);
+    if (v70) [v70, v35].forEach(v => { v.muted = true; v.play().catch(() => {}); });
     el.classList.remove("grow", "tile", "docked");
     cmp.style.transform = "";
     caption.classList.add("later");
@@ -582,15 +590,34 @@ const scenes = {
       caption.classList.remove("later");
     };
     const timers = [setTimeout(() => el.classList.add("grow"), 900), setTimeout(() => el.classList.add("tile"), 2900), setTimeout(dock, 5600)];
-    return () => { timers.forEach(clearTimeout); caption.classList.remove("later"); };
+    return () => { timers.forEach(clearTimeout); clearInterval(sync); cmp.querySelectorAll("video").forEach(v => v.pause()); caption.classList.remove("later"); };
   },
   stereo(el, images) { // the 3D rig and the motion-capture stage
     el.querySelector("svg").innerHTML = mocap(images[0]);
   },
-  volume(el, images) { // fifteen LED panels on a 240 degree curve, together showing one world
-    el.querySelector(".ring").innerHTML = Array.from({ length: 15 }, (_, i) =>
+  volume(el, images, fromFilm, video) { // fifteen LED panels on a 240 degree curve, together showing one world
+    const ring = el.querySelector(".ring");
+    ring.innerHTML = Array.from({ length: 15 }, (_, i) =>
       `<div class="led" style="transform: translate(-50%, -50%) rotateY(${(7 - i) * 16}deg) translateZ(-32vw);
-         background-image: url('${images[0]}'); background-position: calc(-9vw * ${i}) center"></div>`).join("");
+         ${video ? "" : `background-image: url('${images[0]}'); background-position: calc(-9vw * ${i}) center`}">${video ? "<canvas></canvas>" : ""}</div>`).join("");
+    if (!video) return;
+    // your clip: one decoder, each panel's canvas draws its own vertical slice of the frame (cover-cropped across the wall)
+    const v = Object.assign(document.createElement("video"), { src: video, muted: true, loop: true, playsInline: true, preload: "auto" });
+    const leds = [...ring.querySelectorAll("canvas")], cw = 96, ch = Math.round(cw * innerHeight * .64 / (innerWidth * .09));
+    leds.forEach(c => { c.width = cw; c.height = ch; });
+    const ctx = leds.map(c => c.getContext("2d"));
+    let raf = 0;
+    const draw = () => {
+      const W = v.videoWidth, H = v.videoHeight;
+      if (W && v.readyState >= 2) {
+        const want = 15 * cw / ch, sw = W / H > want ? H * want : W, sh = sw / want, sx = (W - sw) / 2, sy = (H - sh) / 2, slice = sw / 15;
+        ctx.forEach((c, i) => c.drawImage(v, sx + i * slice, sy, slice, sh, 0, 0, cw, ch));
+      }
+      raf = requestAnimationFrame(draw);
+    };
+    v.play().catch(() => {});
+    draw();
+    return () => { cancelAnimationFrame(raf); v.pause(); v.removeAttribute("src"); v.load(); };
   },
   phones(el, images) { // 20 phones in an arc record one moment; then the moment freezes and the view orbits from phone to phone
     const svg = el.querySelector("svg");
@@ -948,9 +975,9 @@ async function showEra(i) {
   stopScene();
   stopScene = () => {};
   if (era.scene) {
-    const el = document.getElementById("s-" + era.scene), images = await era.images;
+    const el = document.getElementById("s-" + era.scene), [images, video] = await Promise.all([era.images, era.video]);
     document.querySelectorAll(".scene").forEach(sc => sc !== el && sc.classList.remove("on", "instant"));
-    stopScene = scenes[era.scene](el, images, prev && !prev.scene) || stopScene;
+    stopScene = scenes[era.scene](el, images, prev && !prev.scene, video) || stopScene;
     if (prev && !prev.scene) await dropIntoDigital(el);
     else { setMachine("none"); await wait(500); stage.classList.add("gone"); el.classList.add("on"); await wait(400); }
   } else {
