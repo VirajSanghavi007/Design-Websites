@@ -12,7 +12,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent))
 import myfilms as mf  # noqa: E402
 
-PAGE = '<script>const eras = [\n  { year: "1878", x: 1 },\n  { year: "1939", x: 2 },\n  { year: "2002", scene: "d" },\n  { year: "2008", scene: "imax", hold: 1 },\n  { year: "2019", scene: "volume" },\n];</script>'
+PAGE = '<script>const eras = [\n  { year: "1878", x: 1 },\n  { year: "1939", x: 2 },\n  { year: "2002", scene: "d" },\n  { year: "2008", scene: "imax", hold: 1 },\n  { year: "2019", scene: "volume" },\n  { year: "2025", scene: "phones", hold: 9 },\n];</script>'
 
 
 @pytest.fixture
@@ -25,11 +25,21 @@ def root(tmp_path):
 # ---------- unit ----------
 
 def test_eras_in_page():
-    assert mf.eras_in_page(PAGE) == ["1878", "1939", "2002", "2008", "2019"]
+    assert mf.eras_in_page(PAGE) == ["1878", "1939", "2002", "2008", "2019", "2025"]
 
 
-def test_video_eras_imax_and_volume():
-    assert mf.video_eras(PAGE) == ["2008", "2019"]
+def test_video_eras_imax_volume_and_phones():
+    assert mf.video_eras(PAGE) == ["2008", "2019", "2025"]
+
+
+def test_era_scene():
+    assert [mf.era_scene(PAGE, e) for e in ("1878", "2002", "2025", "1999")] == ["", "d", "phones", ""]
+    assert mf.era_scene('{ year: "2019", scene: "volume" }{ year: "201", scene: "x" }', "201") == "x"
+
+
+def test_rig_times_even_and_centred():
+    assert mf.rig_times(10.0, 4) == [1.25, 3.75, 6.25, 8.75]
+    assert len(mf.rig_times(11.96)) == mf.RIG_STILLS == 20 and mf.rig_times(12.0)[0] == .3 and mf.rig_times(12.0)[-1] == 11.7
 
 
 def test_video_filter_never_upscales():
@@ -231,6 +241,35 @@ def test_cmd_video_same_id_keeps_file(root, monkeypatch):
     assert (root / "frames" / "mine" / "c.mp4").exists()
 
 
+def test_cmd_video_phone_rig_saves_twenty_stills(root, monkeypatch, capsys):
+    runs = []
+    monkeypatch.setattr(mf, "probe", lambda v: (25.0, 12.0))
+    monkeypatch.setattr(mf.subprocess, "run", lambda cmd, check: (runs.append(cmd), Path(cmd[-1]).write_bytes(b"x")))
+    (root / "frames" / "mine").mkdir()
+    for f in ("old.jpg", "old.mp4"):
+        (root / "frames" / "mine" / f).write_bytes(b"x")
+    mf.save(root, {"2025": {"video": "frames/mine/old.mp4", "images": ["frames/mine/old.jpg"]}})
+    mf.cmd_video(SimpleNamespace(video="r.mp4", era="2025", id="rig", start=0, seconds=12, width=540), root)
+    enc, stills = runs[0], runs[1:]
+    assert enc[-1].endswith("rig.mp4") and len(stills) == 20
+    assert [c[c.index("-ss") + 1] for c in stills] == [str(t) for t in mf.rig_times(12.0)]
+    assert all(c[c.index("-i") + 1].endswith("rig.mp4") and c[c.index("-vf") + 1] == mf.video_filter(270) for c in stills)
+    want = [f"frames/mine/rig-{i:02d}.jpg" for i in range(1, 21)]
+    assert [Path(c[-1]).relative_to(root).as_posix() for c in stills] == want
+    assert mf.load(root) == {"2025": {"video": "frames/mine/rig.mp4", "images": want}}
+    assert sorted(f.name for f in (root / "frames" / "mine").iterdir()) == sorted(["rig.mp4"] + [Path(w).name for w in want])
+    assert "20 stills" in capsys.readouterr().out
+
+
+def test_cmd_video_phone_rig_rerun_keeps_its_stills(root, monkeypatch):
+    monkeypatch.setattr(mf, "probe", lambda v: (25.0, 12.0))
+    monkeypatch.setattr(mf.subprocess, "run", lambda cmd, check: Path(cmd[-1]).write_bytes(b"x"))
+    a = SimpleNamespace(video="r.mp4", era="2025", id="rig", start=0, seconds=12, width=540)
+    mf.cmd_video(a, root)
+    mf.cmd_video(a, root)
+    assert len(list((root / "frames" / "mine").glob("rig-*.jpg"))) == 20 and len(mf.load(root)["2025"]["images"]) == 20
+
+
 def test_cmd_video_caps_length(root, monkeypatch):
     runs = []
     monkeypatch.setattr(mf, "probe", lambda v: (24.0, 600.0))
@@ -316,6 +355,18 @@ def test_integration_video_end_to_end(root, two_shot_video):
                        capture_output=True, text=True)
     assert r.stdout.split() == ["video"]
     mf.main(["clear", "--era", "2008"], root=root)
+    assert not any((root / "frames" / "mine").iterdir())
+
+
+def test_integration_phone_rig_stills_end_to_end(root, two_shot_video):
+    from PIL import Image
+    mf.main(["video", str(two_shot_video), "--era", "2025", "--id", "rig", "--start", "6", "--seconds", "4"], root=root)
+    images = mf.load(root)["2025"]["images"]
+    assert len(images) == 20 and not (root / "frames" / "mine" / "rig.jpg").exists()
+    pics = [Image.open(root / rel).convert("L") for rel in images]
+    assert all(p.size == (270, 202) for p in pics)                  # 320x240 scaled to the 270 px rig width
+    assert len({p.tobytes() for p in pics}) == 20                   # each still is a different moment of the moving shot
+    mf.main(["clear", "--era", "2025"], root=root)
     assert not any((root / "frames" / "mine").iterdir())
 
 

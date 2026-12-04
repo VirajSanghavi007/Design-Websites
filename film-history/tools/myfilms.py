@@ -7,7 +7,8 @@ This tool lets you replace any era with your own material, from a video or pictu
          every k-th frame so each frame is a visible step of the motion, and saves frames/<id>.webp
   still  add a picture (for an era's strips, or for the modern scenes from 2002 on)
   video  play a clip of yours, looping, in the 2008 IMAX scene (it keeps running as the frame grows to IMAX)
-         across the 2019 LED volume wall, or on the monitor of the 2025 phone rig (it freezes for the bullet-time orbit)
+         or across the 2019 LED volume wall. For the 2025 phone rig it also saves 20 evenly spaced stills, one per phone:
+         the rig's monitor shows still k while phone k is lit during the bullet-time orbit
   clear  remove your material from an era (the page goes back to its built-in choice)
   list   show the eras and what you have set
 
@@ -38,6 +39,7 @@ SCAN_W, SCAN_H = 64, 46                            # tiny grey frames for findin
 CUT = 32         # mean grey change between two frames above this = a cut
 TARGET = 12      # mean grey change wanted between neighbouring tiles
 DARK = 25        # skip shots darker than this (fades, black)
+RIG_STILLS, RIG_W = 20, 270                        # the 2025 phone rig: one still per phone, at most 270 px wide
 
 
 # ---------- pure helpers (unit tested) ----------
@@ -109,6 +111,17 @@ def set_entry(manifest: dict, era: str, kind: str, value) -> dict:
 def video_eras(html: str) -> list[str]:
     """Eras whose scene can play a clip: the IMAX scene, the LED volume and the phone rig."""
     return re.findall(r'\{ year: "([^"]+)", scene: "(?:imax|volume|phones)"', html)
+
+
+def era_scene(html: str, era: str) -> str:
+    """The scene name of an era ("" for the film-strip eras)."""
+    m = re.search(r'\{ year: "' + re.escape(era) + r'"(?:, scene: "([^"]+)")?', html)
+    return (m.group(1) or "") if m else ""
+
+
+def rig_times(length: float, n: int = RIG_STILLS) -> list[float]:
+    """n evenly spaced moments of a clip, each in the middle of its own 1/n of it."""
+    return [round((i + .5) * length / n, 3) for i in range(n)]
 
 
 def video_filter(width: int) -> str:
@@ -268,16 +281,31 @@ def cmd_video(a, root: Path) -> None:
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(a.start), "-i", str(src), "-t", str(length), "-an", "-sn",
                     "-vf", video_filter(a.width), "-c:v", "libx264", "-crf", "26", "-preset", "slow", "-pix_fmt", "yuv420p",
                     "-movflags", "+faststart", str(out)], check=True)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(length / 2), "-i", str(out), "-frames:v", "1",
-                    "-q:v", "3", str(poster)], check=True)
+    rig = era_scene(html, a.era) == "phones"
+    if not rig:
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(length / 2), "-i", str(out), "-frames:v", "1",
+                        "-q:v", "3", str(poster)], check=True)
+    stills = []
+    for i, t in enumerate(rig_times(length) if rig else []):
+        still = out.with_name(f"{ident}-{i + 1:02d}.jpg")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(t), "-i", str(out), "-frames:v", "1",
+                        "-vf", video_filter(RIG_W), "-q:v", "4", str(still)], check=True)
+        stills.append(still.relative_to(root).as_posix())
     m = load(root)
     old = m.get(a.era, {}).get("video")
     if old and old != out.relative_to(root).as_posix():
         (root / old).unlink(missing_ok=True)
     m = set_entry(m, a.era, "video", out.relative_to(root).as_posix())
-    save(root, set_entry(m, a.era, "images", poster.relative_to(root).as_posix()))
-    print(f"Saved frames/mine/{ident}.mp4 ({out.stat().st_size // 1024} KB, {length:.1f}s, no sound) and its poster "
-          f"for era {a.era}")
+    if rig:      # the rig's images are exactly its 20 stills, in phone order; earlier ones of other ids go
+        for rel in m[a.era].get("images", []):
+            if rel not in stills:
+                (root / rel).unlink(missing_ok=True)
+        m[a.era]["images"] = stills
+        save(root, m)
+    else:
+        save(root, set_entry(m, a.era, "images", poster.relative_to(root).as_posix()))
+    print(f"Saved frames/mine/{ident}.mp4 ({out.stat().st_size // 1024} KB, {length:.1f}s, no sound) and "
+          + (f"{len(stills)} stills, one per phone," if rig else "its poster") + f" for era {a.era}")
 
 
 def cmd_clear(a, root: Path) -> None:
